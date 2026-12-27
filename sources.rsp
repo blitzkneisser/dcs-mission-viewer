@@ -18,6 +18,7 @@ src\Updater.cs
 src\OnlineMap.cs
 src\Charts.cs
 src\Controls.cs
+src\Support.cs
 src\MapView.cs
 src\Kneeboards.cs
 src\FileLink.cs

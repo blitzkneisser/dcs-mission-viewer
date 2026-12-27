@@ -25,6 +25,7 @@ C# 5 means: no `$"..."`, `?.`, `nameof`, `out var` or expression-bodied members.
 | `src\Kneeboards.cs` | Finds the kneeboard pages (mission and `Saved Games`) and shows one (`PageView`, takes the place of the map). |
 | `src\FileLink.cs` | Links `.miz` files with the app, for the button in the header. |
 | `src\Controls.cs` | Theme and self-drawn controls. The first half is the same as in MissionScripting Manager. |
+| `src\Support.cs` | Support button and window; the same file in all three apps except for the namespace. |
 | `src\Dialogs.cs` | Borderless window (`FramedForm`) and the window for scripts, texts and pictures. |
 | `src\MainForm.cs` | Connects everything: lists, selection, settings, recent files, update. |
 | `src\Updater.cs` | Settings, search for DCS, log, download, update of the exe. |

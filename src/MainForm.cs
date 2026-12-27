@@ -66,6 +66,7 @@ namespace MissionViewer
             openBtn.Click += delegate { AskFile(); }; reloadBtn.Click += delegate { Reload_(); }; updateBtn.Click += delegate { InstallAppUpdate(); };
             linkBtn.Font = new Font("Segoe UI", 8.5f); linkBtn.BackColor = Theme.Panel; linkBtn.Bounds = new Rectangle(autoCheck.Left - 158, 45, 146, 22); linkBtn.Click += delegate { LinkFiles(); };
             foreach (Control c in new Control[] { close, max, min, autoCheck, linkBtn, reloadBtn, openBtn, updateBtn }) { c.Anchor = tr; header.Controls.Add(c); }
+            RoundButton supportBtn = SupportDialog.HeaderButton(this); header.Controls.Add(supportBtn); SupportDialog.Place(supportBtn, updateBtn, -312);
         }
 
         void BuildLeft()

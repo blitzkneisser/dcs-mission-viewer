@@ -29,6 +29,28 @@ static class UiTest
     static void Mouse(Control c, string what, int x, int y, int delta) { typeof(Control).GetMethod(what, Hidden, null, new Type[] { typeof(MouseEventArgs) }, null).Invoke(c, new object[] { new MouseEventArgs(MouseButtons.Left, 1, x, y, delta) }); }
     static void Open(string f) { Call("OpenMission", f); for (int i = 0; i < 400; i++) { Pump(10); Mission m = Get<Mission>("mission"); if (m != null && m.FilePath == Path.GetFullPath(f) && !form.UseWaitCursor) return; } Check("open " + f, false); }
 
+    // The Support button opens the window; its two buttons lead to the right pages (no browser is started here); Esc closes it.
+    static void Support()
+    {
+        List<string> opened = new List<string>(); SupportDialog.Open = delegate(string u) { opened.Add(u); }; bool shown = false, readable = true; MethodInfo click = typeof(Control).GetMethod("OnClick", Hidden);
+        RoundButton button = null; foreach (Control c in Get<Control>("header").Controls) if (c.Text.EndsWith(" Support")) button = (RoundButton)c;
+        Check("support button is in the header", button != null && button.Visible); if (button == null) return;
+        foreach (Control c in button.Parent.Controls) if (c != button && c.Visible && c.Bounds.IntersectsWith(button.Bounds)) Check("support button covers " + c.Text, false);
+        System.Windows.Forms.Timer t = new System.Windows.Forms.Timer(); t.Interval = 400;
+        t.Tick += delegate
+        {
+            t.Stop(); SupportDialog d = null; foreach (Form f in Application.OpenForms) if (f is SupportDialog) d = (SupportDialog)f; if (d == null) return; shown = true;
+            foreach (Control c in new List<Control>(Cast(d.Controls))) { if (c is RoundButton) click.Invoke(c, new object[] { EventArgs.Empty }); if (c is Label && TextRenderer.MeasureText(c.Text, c.Font, new Size(c.Width, 0), TextFormatFlags.WordBreak).Height > c.Height) readable = false; }
+            using (Bitmap b = new Bitmap(d.Width, d.Height)) { d.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height)); b.Save(Path.Combine(dir, "support.png")); }
+            typeof(SupportDialog).GetMethod("OnKeyDown", Hidden).Invoke(d, new object[] { new KeyEventArgs(Keys.Escape) });
+        };
+        t.Start(); click.Invoke(button, new object[] { EventArgs.Empty });
+        Check("support window: both links, whole text visible", shown && readable && string.Join(" ", opened.ToArray()) == "https://ko-fi.com/blitzkneisser https://buymeacoffee.com/blitzkneisser");
+        Control update = Get<Control>("updateBtn"); int x = button.Left; Size full = form.Size; form.Size = form.MinimumSize; update.Visible = true; Pump(100); Shot("support_update"); Check("update button pushes the support button aside", button.Right <= update.Left && button.Left > 0);
+        update.Visible = false; form.Size = full; Pump(100); Check("and back", button.Left == x);
+    }
+    static List<Control> Cast(Control.ControlCollection l) { List<Control> r = new List<Control>(); foreach (Control c in l) r.Add(c); return r; }
+
     [STAThread]
     static int Main(string[] a)
     {
@@ -40,7 +62,7 @@ static class UiTest
             Open(a[1]); Choose("bgMap", 1); Choose("bgLevel", 0); Layer("Detection", false); foreach (string l in new string[] { "Grid", "AirRange" }) Layer(l, true); Settle();
             foreach (Group g in Get<Mission>("mission").Groups) if (g.Name == a[2]) { Call("Pick", g, false, true); break; } Get<Control>("layerPanel").Visible = true; Pump(100); ScreenShot("readme"); File.Copy(Path.Combine(dir, "readme.png"), a[3], true); form.Close(); return 0;
         }
-        Shot("1_start");
+        Shot("1_start"); Support();
         Open(a[0]); Mission m = Get<Mission>("mission"); Shot("2_mission"); Check("title names the file", form.Text.StartsWith(Path.GetFileName(a[0])));
 
         object pick = null; foreach (Group g in m.Groups) { if (pick == null && (a.Length < 2 ? g.Flyable : g.Name == a[1])) pick = g; if (a.Length > 1) foreach (Unit u in g.Units) if (u.Name == a[1]) pick = u; }
