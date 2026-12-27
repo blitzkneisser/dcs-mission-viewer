@@ -1,0 +1,183 @@
+a_activate_group	GROUP ACTIVATE	group
+a_activate_static	STATIC ACTIVATE	group
+a_add_radio_item	RADIO ITEM ADD	radiotext,flag,value
+a_add_radio_item_for_coalition	RADIO ITEM ADD FOR COALITION	coalitionlist,radiotext,flag,value
+a_add_radio_item_for_group	RADIO ITEM ADD FOR GROUP	group,radiotext,flag,value
+a_ai_task	AI TASK PUSH	ai_task
+a_aircraft_ctf_color_tag	CTF COLOR TAG ON AIRCRAFT	*
+a_clear_flag	CLEAR FLAG	flag
+a_cockpit_highlight	COCKPIT HIGHLIGHT ELEMENT	highlight_id,element_name,size_of_box,COCKPIT_ADDITIONAL_PLUGIN
+a_cockpit_highlight_indication	COCKPIT HIGHLIGHT INDICATION	highlight_id,indicator_id,element_name,size_of_box,COCKPIT_ADDITIONAL_PLUGIN
+a_cockpit_highlight_position	COCKPIT HIGHLIGHT POINT	highlight_id,in_cockpit_position_x,in_cockpit_position_y,in_cockpit_position_z,size_of_box_x,size_of_box_y,size_of_box_z
+a_cockpit_lock_player_seat	START PLAYER SEAT LOCK	number
+a_cockpit_param_save_as	COCKPIT PARAM SAVE AS	source,destination
+a_cockpit_perform_clickable_action	COCKPIT PERFORM CLICKABLE ACTION	cockpit_device,command,value,COCKPIT_ADDITIONAL_PLUGIN
+a_cockpit_pop_actor	STOP PLAYING ACTOR	
+a_cockpit_push_actor	BEGIN PLAYING ACTOR	number
+a_cockpit_remove_highlight	COCKPIT REMOVE HIGHLIGHT	highlight_id
+a_cockpit_unlock_player_seat	STOP PLAYER SEAT LOCK	
+a_deactivate_group	GROUP DEACTIVATE	group
+a_dec_flag	DECREASE FLAG	flag,value
+a_do_script	DO SCRIPT	text
+a_do_script_file	DO SCRIPT FILE	file
+a_effect_smoke	EFFECT - SMOKE	zone,preset,density,name
+a_effect_smoke_stop	EFFECT - SMOKE - STOP	name
+a_end_mission	END MISSION	winner,text,start_delay
+a_explosion	EXPLOSION	zone,altitude,volume
+a_explosion_marker	EXPLODE WP MARKER	zone,altitude,color,name
+a_explosion_marker_unit	EXPLODE WP MARKER ON UNIT	*
+a_explosion_unit	EXPLODE UNIT	*
+a_fall_in_template	FALL IN TEMPLATE	group,template
+a_group_controllable_off	GROUP CONTROL GAMEMASTER ONLY	group
+a_group_controllable_on	GROUP CONTROL DEFAULT	group
+a_group_off	GROUP AI OFF	group
+a_group_on	GROUP AI ON	group
+a_group_resume	GROUP RESUME	group
+a_group_stop	GROUP STOP	group
+a_illumination_bomb	ILLUMINATING BOMB	zone,altitude
+a_inc_flag	INCREASE FLAG	flag,value
+a_load_mission	LOAD MISSION	file
+a_mark_to_all	MARK TO ALL	value,text,zone,readonly,comment
+a_mark_to_coalition	MARK TO COALITION	value,text,zone,coalitionlist,readonly,comment
+a_mark_to_group	MARK TO GROUP	value,text,zone,group,readonly,comment
+a_mission_pause	MISSION PAUSE	
+a_mission_restart	RESTART MISSION	
+a_mission_resume	MISSION RESUME	
+a_out_picture	PICTURE TO ALL	*
+a_out_picture_c	PICTURE TO COUNTRY	*
+a_out_picture_g	PICTURE TO GROUP	*
+a_out_picture_s	PICTURE TO COALITION	*
+a_out_picture_stop	PICTURE CLEAR	
+a_out_picture_u	PICTURE TO UNIT	*
+a_out_sound	SOUND TO ALL	file,start_delay
+a_out_sound_c	SOUND TO COUNTRY	countrylist,file,start_delay
+a_out_sound_g	SOUND TO GROUP	group,file,start_delay
+a_out_sound_s	SOUND TO COALITION	coalitionlist,file,start_delay
+a_out_sound_stop	SOUND STOP	
+a_out_sound_u	SOUND TO UNIT	*
+a_out_text_delay	MESSAGE TO ALL	text,seconds,clearview,start_delay
+a_out_text_delay_c	COUNTRY MSG	countrylist,text,seconds,clearview,start_delay
+a_out_text_delay_g	MESSAGE TO GROUP	group,text,seconds,clearview,start_delay
+a_out_text_delay_s	COALITION MSG	coalitionlist,text,seconds,clearview,start_delay
+a_out_text_delay_u	MESSAGE TO UNIT	*
+a_play_argument	PLAY ARGUMENT	object,argument,start,stop,speed
+a_prevent_controls_synchronization	PREVENT CONTROLS SYNCHRONIZATION	value
+a_qmg_end_mission	QMG END MISSION	winner,start_delay
+a_radio_transmission	RADIO TRANSMISSION	file,zone,modulation,loop,frequency,power,name,start_delay,mic_effects,squelch_effects,text,subtitles_duration
+a_remove_mark	REMOVE MARK	value
+a_remove_radio_item	RADIO ITEM REMOVE	radiotext
+a_remove_radio_item_for_coalition	RADIO ITEM REMOVE FOR COALITION	coalitionlist,radiotext
+a_remove_radio_item_for_group	RADIO ITEM REMOVE FOR GROUP	group,radiotext
+a_remove_scene_objects	SCENERY REMOVE OBJECTS ZONE	zone,objects_mask
+a_route_gates_set_current_point	SET ACTIVE HELPER GATE TO POINT	*
+a_scenery_destruction_zone	SCENERY DESTRUCTION ZONE	zone,destruction_level
+a_set_ATC_silent_mode	SET ATC SILENT MODE	object,silent
+a_set_ai_task	AI TASK SET	set_ai_task
+a_set_briefing	SET BRIEFING	coalitionlist,file,text
+a_set_carrier_illumination_mode	SET CARRIER LIGHTING MODE	*
+a_set_command	SET COMMAND	command
+a_set_command_with_value	SET COMMAND WITH VALUE	command,value
+a_set_failure	SET FAILURE	failure,probability,random_pause
+a_set_flag	SET FLAG	flag
+a_set_flag_random	SET FLAG RANDOM	flag,min_value,max_value
+a_set_flag_value	SET FLAG VALUE	flag,value
+a_set_internal_cargo	SET INTERNAL CARGO	cargo_mass
+a_set_internal_cargo_unit	SET INTERNAL CARGO ON UNIT	*
+a_set_visible_draw	SET VISIBLE DRAW	*
+a_shelling_zone	SHELLING ZONE	zone,TNT,shells_count
+a_show_helper_gate	SHOW HELPER GATES	x,z,y,course
+a_show_route_gates_for_unit	SHOW HELPER GATES FOR UNIT	*
+a_signal_flare	SIGNAL FLARE	zone,altitude,color,bearing
+a_signal_flare_unit	SIGNAL FLARE ON UNIT	*
+a_sound_from_unit	SOUND FROM UNIT	*
+a_sound_from_zone	SOUND FROM ZONE	*
+a_sound_stop_by_name	SOUND STOP BY NAME	*
+a_start_listen_command	START LISTEN COMMAND	command,flag,hit_count,min_value,max_value,cockpit_device
+a_start_listen_event	START LISTEN CKPT EVENT	event,flag
+a_stop_radio_transmission	STOP RADIO TRANSMISSION	name
+a_unit_emission_off	UNIT EMISSION OFF	*
+a_unit_emission_on	UNIT EMISSION ON	*
+a_unit_highlight	HIGHLIGHT UNIT	*
+a_unit_off	UNIT AI OFF	*
+a_unit_on	UNIT AI ON	*
+a_unit_set_life_percentage	UNIT AI SET LIFE	*
+a_user_draw_hide	USER DRAW HIDE	*
+a_user_draw_show	USER DRAW SHOW	*
+a_zone_increment_resize	(dev) ZONE_INCREMENT_SIZE	zone,meters
+c_absolute_time_after	ABSOLUTE TIME MORE	seconds
+c_absolute_time_before	ABSOLUTE TIME LESS	seconds
+c_all_of_coalition_in_zone	ALL OF COALITION IN ZONE	coalitionlist,zone,unitType
+c_all_of_coalition_out_zone	ALL OF COALITION OUT OF ZONE	coalitionlist,zone,unitType
+c_all_of_group_in_zone	ALL OF GROUP IN ZONE	group,zone
+c_all_of_group_out_zone	ALL OF GROUP OUT OF ZONE	group,zone
+c_argument_in_range	COCKPIT ARGUMENT IN RANGE	argument,_min,_max,COCKPIT_ADDITIONAL_PLUGIN
+c_bomb_in_zone	BOMB IN ZONE	typebomb,numbombs,zone
+c_cargo_unhooked_in_zone	CARGO IN ZONE	cargo,zone
+c_coalition_has_airdrome	COALITION HAS AIRDROME	coalitionlist,airdromelist
+c_coalition_has_helipad	COALITION HAS HELIPAD	coalitionlist,helipadlist
+c_cockpit_highlight_visible	COCKPIT HIGHLIGHT IS VISIBLE	highlight_id
+c_cockpit_param_equal_to	COCKPIT PARAM EQUAL TO	cockpit_param,value_text
+c_cockpit_param_in_range	COCKPIT PARAM IN RANGE	cockpit_param,_min2,_max2
+c_cockpit_param_is_equal_to_another	COCKPIT PARAM IS EQUAL TO ANOTHER	cockpit_param,cockpit_param2
+c_dead_zone	MAP OBJECT IS DEAD	zone
+c_flag_equals	FLAG EQUALS	flag,value
+c_flag_equals_flag	FLAG EQUALS FLAG	flag,flag2
+c_flag_is_false	FLAG IS FALSE	flag
+c_flag_is_true	FLAG IS TRUE	flag
+c_flag_less	FLAG IS LESS	flag,value
+c_flag_less_flag	FLAG IS LESS THAN FLAG	flag,flag2
+c_flag_more	FLAG IS MORE	flag,value
+c_group_alive	GROUP ALIVE	group
+c_group_dead	GROUP DEAD	group
+c_group_life_less	GROUP ALIVE LESS THAN	group,percent
+c_group_member_fuel_higher	GROUP MEMBERS FUEL HIGHER THEN	group,fuel_percent,members_number
+c_group_member_fuel_less	GROUP MEMBERS FUEL LESS THEN	group,fuel_percent,members_number
+c_indication_txt_equal_to	COCKPIT INDICATION TEXT IS EQUAL TO	indicator_id,element_name,element_value
+c_missile_in_zone	MISSILE IN ZONE	typemissile,nummissiles,zone
+c_mission_score_higher	MISSION SCORE HIGHER THAN	coalitionlist,score
+c_mission_score_lower	MISSION SCORE LOWER THAN	coalitionlist,score
+c_mlrs_in_zone	MLRS IN ZONE	typemlrs,nummissiles,zone
+c_part_of_coalition_in_zone	PART OF COALITION IN ZONE	coalitionlist,zone,unitType
+c_part_of_coalition_out_zone	PART OF COALITION OUT OF ZONE	coalitionlist,zone,unitType
+c_part_of_group_in_zone	PART OF GROUP IN ZONE	group,zone
+c_part_of_group_out_zone	PART OF GROUP OUT OF ZONE	group,zone
+c_player_score_less	PLAYER SCORES LESS	scores
+c_player_score_more	PLAYER SCORES MORE	scores
+c_player_unit_argument_in_range	PLAYER'S UNIT ARGUMENT IN RANGE	argument,_min,_max
+c_predicate	LUA PREDICATE	text
+c_random_less	RANDOM	percent
+c_signal_flare_in_zone	SIGNAL FLARE IN ZONE	flare_color,numflares,zone
+c_start_wait_for_user	START WAIT USER RESPONSE	*
+c_stop_wait_for_user	STOP WAIT USER RESPONSE	
+c_time_after	TIME MORE	seconds
+c_time_before	TIME LESS	seconds
+c_time_since_flag	TIME SINCE FLAG	flag,seconds
+c_unit_alive	UNIT ALIVE	unit
+c_unit_altitude_higher	UNIT'S ALTITUDE HIGHER THAN	unit,altitude
+c_unit_altitude_higher_AGL	UNIT'S AGL ALTITUDE HIGHER THAN	unit,altitude
+c_unit_altitude_lower	UNIT'S ALTITUDE LOWER THAN	unit,altitude
+c_unit_altitude_lower_AGL	UNIT'S AGL ALTITUDE LOWER THAN	unit,altitude
+c_unit_argument_in_range	UNIT'S ARGUMENT IN RANGE	unit,argument,_min,_max
+c_unit_bank	UNIT'S BANK IN LIMITS	unit,min_unit_bank,max_unit_bank
+c_unit_damaged	UNIT DAMAGED	unit
+c_unit_dead	UNIT DEAD	unit
+c_unit_fuel_higher	UNIT FUEL HIGHER THEN	unit,fuel_percent
+c_unit_fuel_less	UNIT FUEL LESS THEN	unit,fuel_percent
+c_unit_heading	UNIT'S HEADING IN LIMITS	unit,min_unit_heading,max_unit_heading
+c_unit_hit	UNIT HITS SUCCESFULL	unit,numhits
+c_unit_in_zone	UNIT IN ZONE	unit,zone
+c_unit_in_zone_unit	UNIT IN MOVING ZONE	unit,zone,zoneunit
+c_unit_life_less	UNIT'S LIFE LESS THAN	unit,percent
+c_unit_out_zone	UNIT OUTSIDE ZONE	unit,zone
+c_unit_out_zone_unit	UNIT OUTSIDE OF MOVING ZONE	unit,zone,zoneunit
+c_unit_pitch	UNIT'S PITCH IN LIMITS	unit,min_unit_pitch,max_unit_pitch
+c_unit_speed_higher	UNIT'S SPEED HIGHER THAN	unit,speedU
+c_unit_speed_lower	UNIT'S SPEED LOWER THAN	unit,speedU
+c_unit_vertical_speed	UNIT'S VERTICAL SPEED IN LIMITS	unit,min_unit_vertical_speed,max_unit_vertical_speed
+or	OR	*
+trigger	TRIGGER	*
+triggerContinious	CONTINUOUS	*
+triggerFront	FRONT CONDITION	*
+triggerOnce	ONCE	*
+triggerStart	MISSION START	*
+triggers	TRIGGERS	*

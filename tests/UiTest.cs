@@ -1,0 +1,71 @@
+// UI test: opens the real main window on a mission, works through lists, map and layers and saves screenshots in tests\work_ui.
+// UiTest.exe <mission.miz> [name of a unit or group to select] [folder: opens every mission in it as well]
+// UiTest.exe shot <mission.miz> <unit or group> <file.png>: picture for the README, without the DCS chart (not ours to publish).
+// Private members of MainForm are reached by reflection: after renaming one, adjust the names used here.
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Reflection;
+using System.Threading;
+using System.Windows.Forms;
+using MissionViewer;
+
+static class UiTest
+{
+    const BindingFlags Hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+    static readonly string dir = AppDomain.CurrentDomain.BaseDirectory; static MainForm form; static int fails;
+    static void Check(string what, bool ok) { Console.WriteLine((ok ? "PASS  " : "FAIL  ") + what); if (!ok) fails++; }
+    static T Get<T>(string name) { return (T)typeof(MainForm).GetField(name, Hidden).GetValue(form); }
+    static void Call(string method, params object[] args) { typeof(MainForm).GetMethod(method, Hidden).Invoke(form, args); }
+    static void Pump(int ms) { DateTime end = DateTime.Now.AddMilliseconds(ms); while (DateTime.Now < end) { Application.DoEvents(); Thread.Sleep(5); } }
+    static MapView Map { get { return Get<MapView>("map"); } }
+    static void Settle() { Pump(150); for (int i = 0; i < 600; i++) { Charts c = Map.Charts; if (c == null || (c.Status.Length == 0 && !c.Loading) || c.Status.StartsWith("This")) break; Pump(50); } Pump(250); }
+    static void Shot(string name) { Settle(); using (Bitmap b = new Bitmap(form.Width, form.Height)) { form.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height)); b.Save(Path.Combine(dir, name + ".png")); } }
+    // From the screen: shows round corners, which DrawToBitmap leaves out
+    static void ScreenShot(string name) { form.TopMost = true; form.Activate(); Settle(); using (Bitmap b = new Bitmap(form.Width, form.Height)) { using (Graphics g = Graphics.FromImage(b)) g.CopyFromScreen(form.Location, Point.Empty, form.Size); b.Save(Path.Combine(dir, name + ".png")); } form.TopMost = false; }
+    static void Layer(string key, bool on) { MiniToggle t = Get<Dictionary<string, MiniToggle>>("toggles")[key]; if (t.On != on) typeof(Control).GetMethod("OnClick", Hidden).Invoke(t, new object[] { EventArgs.Empty }); }
+    static void Mouse(Control c, string what, int x, int y, int delta) { typeof(Control).GetMethod(what, Hidden, null, new Type[] { typeof(MouseEventArgs) }, null).Invoke(c, new object[] { new MouseEventArgs(MouseButtons.Left, 1, x, y, delta) }); }
+    static void Open(string f) { Call("OpenMission", f); for (int i = 0; i < 400; i++) { Pump(10); Mission m = Get<Mission>("mission"); if (m != null && m.FilePath == Path.GetFullPath(f) && !form.UseWaitCursor) return; } Check("open " + f, false); }
+
+    [STAThread]
+    static int Main(string[] a)
+    {
+        File.WriteAllText(Path.Combine(dir, "settings.ini"), "CheckForUpdates=false\r\n");
+        Application.ThreadException += delegate(object s, ThreadExceptionEventArgs e) { Check("no exception in the window: " + e.Exception, false); };
+        Application.EnableVisualStyles(); form = new MainForm(null); form.Show();
+        if (a[0] == "shot")
+        {
+            Open(a[1]); foreach (string l in new string[] { "Chart", "Detection" }) Layer(l, false); foreach (string l in new string[] { "Grid", "AirRange" }) Layer(l, true); Settle();
+            foreach (Group g in Get<Mission>("mission").Groups) if (g.Name == a[2]) { Call("Pick", g, false, true); break; } Get<Control>("layerPanel").Visible = true; Pump(100); ScreenShot("readme"); File.Copy(Path.Combine(dir, "readme.png"), a[3], true); form.Close(); return 0;
+        }
+        Shot("1_start");
+        Open(a[0]); Mission m = Get<Mission>("mission"); Shot("2_mission"); Check("title names the file", form.Text.StartsWith(Path.GetFileName(a[0])));
+
+        object pick = null; foreach (Group g in m.Groups) { if (pick == null && (a.Length < 2 ? g.Flyable : g.Name == a[1])) pick = g; if (a.Length > 1) foreach (Unit u in g.Units) if (u.Name == a[1]) pick = u; }
+        if (pick == null) pick = m.Groups[0];
+        Call("Pick", pick, true, true); Shot("3_unit"); object sel = Get<object>("selected"); Check("unit selected", sel is Unit || sel is Group);
+        // a click on the map at the place of the unit selects a unit there
+        Unit first = sel as Unit ?? ((Group)sel).Units[0]; MapView v = Map; Call("Pick", null, false, true); double x0 = v.XAt(0), z0 = v.ZAt(0), k = v.MetresPerPixel; int px = (int)((first.Z - z0) / k), py = (int)((x0 - first.X) / k);
+        Mouse(v, "OnMouseMove", px, py, 0); Shot("4_tooltip"); Mouse(v, "OnMouseDown", px, py, 0); Mouse(v, "OnMouseUp", px, py, 0); Check("click on the map selects", Get<object>("selected") != null);
+        double before = v.ZAt(px); Mouse(v, "OnMouseWheel", px, py, 120); Check("wheel keeps the place under the cursor", Math.Abs(v.ZAt(px) - before) < 0.01 && v.MetresPerPixel < k);
+
+        TabBar tabs = Get<TabBar>("tabs"); tabs.Active = 1; if (m.Triggers.Count > 0) { Trigger best = m.Triggers[0]; foreach (Trigger t in m.Triggers) if (t.Rules.Count + t.Actions.Count > best.Rules.Count + best.Actions.Count) best = t; Call("Pick", best, true, true); } Shot("5_trigger");
+        tabs.Active = 2; if (m.Zones.Count > 0) { Zone z = m.Zones[0]; foreach (Zone q in m.Zones) if (m.UsedIn(q).Count > m.UsedIn(z).Count) z = q; Call("Pick", z, true, true); } Shot("6_zone");
+        tabs.Active = 3; Call("Pick", null, false, false); Map.FitAll(); foreach (string l in new string[] { "AirRange", "Detection", "Routes", "Grid" }) Layer(l, true); Shot("7_ranges");
+        Get<Control>("layerPanel").Visible = true; ScreenShot("7_screen"); Get<Control>("layerPanel").Visible = false;
+        foreach (string l in new string[] { "AirRange", "Detection", "Routes", "Grid", "Red" }) Layer(l, false); Layer("Red", true);
+        Check("layers are saved", File.ReadAllText(Path.Combine(dir, "settings.ini")).Contains("LayerRed=true"));
+        Get<TextBox>("search").Text = "zzz_nothing"; Pump(50); Get<TextBox>("search").Text = ""; tabs.Active = 0;
+        form.WindowState = FormWindowState.Maximized; Pump(300); Rectangle wa = Screen.FromControl(form).WorkingArea; Check("maximised window leaves the taskbar free: " + form.Bounds, form.Bounds == wa); Shot("8_max"); form.WindowState = FormWindowState.Normal; Pump(200);
+        Entry lua = m.Entries.Find(delegate(Entry e) { return e.Path.EndsWith(".lua"); });
+        if (lua != null) using (ContentDialog d = ContentDialog.For(m, lua)) { d.StartPosition = FormStartPosition.CenterScreen; d.Show(form); Pump(300); using (Bitmap b = new Bitmap(d.Width, d.Height)) { d.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height)); b.Save(Path.Combine(dir, "9_script.png")); } }
+        Call("Reload_"); Pump(1500); Check("reload", !form.UseWaitCursor);
+        if (a.Length > 2)
+        {
+            int n = 0; foreach (string f in Directory.GetFiles(a[2], "*.miz", SearchOption.AllDirectories)) { Open(f); n++; Mission q = Get<Mission>("mission"); for (int i = 0; i < 4; i++) { tabs.Active = i; Pump(15); } tabs.Active = 0; if (q.Groups.Count > 0) { Call("Pick", q.Groups[q.Groups.Count / 2], true, true); Pump(15); } }
+            Console.WriteLine("opened " + n + " missions, memory " + (System.Diagnostics.Process.GetCurrentProcess().PrivateMemorySize64 >> 20) + " MB");
+        }
+        form.Close(); Console.WriteLine(fails == 0 ? "all passed" : fails + " FAILED"); return fails == 0 ? 0 : 1;
+    }
+}

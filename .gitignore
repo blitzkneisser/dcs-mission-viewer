@@ -1,0 +1,10 @@
+*.exe
+*.miz
+cache/
+dist/
+tests/work/
+tests/work_ui/
+settings.ini
+update.log
+*.old
+*.new

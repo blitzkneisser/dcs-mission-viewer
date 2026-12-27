@@ -1,0 +1,20 @@
+# Sources, tables and references shared by build.cmd and the tests (paths from the root of the repository)
+/r:System.Windows.Forms.dll
+/r:System.Drawing.dll
+/r:System.Web.Extensions.dll
+/r:System.IO.Compression.dll
+/r:System.IO.Compression.FileSystem.dll
+/resource:app.ico,app.ico
+/resource:data\types.tsv,types.tsv
+/resource:data\weapons.tsv,weapons.tsv
+/resource:data\predicates.tsv,predicates.tsv
+/resource:data\airfields.tsv,airfields.tsv
+src\Version.cs
+src\Lua.cs
+src\Data.cs
+src\Mission.cs
+src\Details.cs
+src\Updater.cs
+src\Charts.cs
+src\Controls.cs
+src\MapView.cs
