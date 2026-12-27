@@ -26,6 +26,7 @@ namespace MissionViewer
         readonly TabBar tabs = new TabBar("Units", "Triggers", "Zones", "Mission"); readonly TextBox search = new TextBox(); readonly ItemList list = new ItemList();
         readonly MapView map = new MapView(); readonly DetailPanel detail = new DetailPanel();
         readonly RoundButton layerBtn = new RoundButton("Layers", false), fitBtn = new RoundButton("Fit", false), inBtn = new RoundButton("+", false), outBtn = new RoundButton("−", false);
+        readonly Segments bgMap = new Segments("DCS", "OSM", "Topo", "Satellite"), bgLevel = new Segments("Full", "Muted", "Off"), bgMode = new Segments("Dark", "Light");
         readonly ItemList recent = new ItemList(); readonly Label startText = new Label(); readonly RoundButton startOpen = new RoundButton("Open a mission...", true), assoc = new RoundButton("Open .miz files by double-click...", false);
         int leftW, rightW, grab;                               // widths of the side panels, grab: which gap is being dragged (1, 2)
 
@@ -81,12 +82,13 @@ namespace MissionViewer
             middle.Padding = new Padding(1); middle.Fill = Theme.Field; foreach (Layer l in layers) l.On = settings.GetBool("Layer" + l.Key, l.On); map.SetLayers(layers);
             map.Picked += delegate(object o) { Pick(o, false, true); }; middle.Controls.Add(map);
             layerPanel.Visible = settings.GetBool("LayersOpen", false); layerPanel.Fill = Theme.Panel;
-            int[] y = { 12, 12 }; string group = null; int col = 0;
+            AddChoice("BACKGROUND MAP", 12, bgMap, MapIds, "BackgroundMap"); AddChoice(null, 62, bgLevel, Levels, "BackgroundLevel"); AddChoice("MAP MODE", 98, bgMode, Modes, "MapMode"); ApplyBackground();
+            int[] y = { 156, 156 }; string group = null; int col = 0;
             foreach (Layer l in layers)
             {
                 if (l.Group != group)
                 {
-                    group = l.Group; col = group == "MAP" || group == "SIDES" || group == "MISSION" ? 0 : 1; if (y[col] > 12) y[col] += 6;
+                    group = l.Group; col = group == "MAP" || group == "SIDES" || group == "MISSION" ? 0 : 1; if (y[col] > 156) y[col] += 6;
                     Label h = new Label(); h.Text = group; h.AutoSize = true; h.ForeColor = Theme.Orange; h.BackColor = Theme.Panel; h.Font = new Font("Segoe UI Semibold", 7.5f); h.Location = new Point(12 + col * 142, y[col]); layerPanel.Controls.Add(h); y[col] += 18;
                 }
                 MiniToggle t = new MiniToggle(l.Name); t.BackColor = Theme.Panel; t.On = l.On; t.Location = new Point(12 + col * 142, y[col]); y[col] += 22; Layer layer = l; toggles[l.Key] = t; layerPanel.Controls.Add(t);
@@ -100,6 +102,15 @@ namespace MissionViewer
             fitBtn.Click += delegate { map.FitAll(); }; inBtn.Click += delegate { map.Zoom(0.6, new Point(map.Width / 2, map.Height / 2)); }; outBtn.Click += delegate { map.Zoom(1 / 0.6, new Point(map.Width / 2, map.Height / 2)); };
             map.Controls.AddRange(new Control[] { layerBtn, fitBtn, inBtn, outBtn, layerPanel });
         }
+
+        static readonly string[] MapIds = { "dcs", "osm", "topo", "sat" }, Levels = { "full", "muted", "off" }, Modes = { "dark", "light" };
+        void AddChoice(string title, int y, Segments s, string[] values, string key)
+        {
+            if (title != null) { Label h = new Label(); h.Text = title; h.AutoSize = true; h.ForeColor = Theme.Orange; h.BackColor = Theme.Panel; h.Font = new Font("Segoe UI Semibold", 7.5f); h.Location = new Point(12, y); layerPanel.Controls.Add(h); y += 20; }
+            s.Bounds = new Rectangle(12, y, 272, 26); s.Active = Math.Max(0, Array.IndexOf(values, settings.Get(key, values[0]))); layerPanel.Controls.Add(s);
+            s.Changed += delegate { settings.Set(key, values[s.Active]); SaveSettings(); ApplyBackground(); if (s == bgMap && mission != null) LoadBackground(); };
+        }
+        void ApplyBackground() { map.Level = Levels[bgLevel.Active]; map.Light = bgMode.Active == 1; map.Invalidate(); }
 
         void BuildRight()
         {
@@ -170,7 +181,7 @@ namespace MissionViewer
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             base.OnFormClosing(e); if (e.Cancel) return; stopped = true; Rectangle r = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
-            settings.Set("Window", r.X + "," + r.Y + "," + r.Width + "," + r.Height + (WindowState == FormWindowState.Maximized ? ",max" : "")); SaveSettings(); map.Charts = null;
+            settings.Set("Window", r.X + "," + r.Y + "," + r.Width + "," + r.Height + (WindowState == FormWindowState.Maximized ? ",max" : "")); SaveSettings(); map.Background = null;
         }
 
         // ---- opening a mission
@@ -210,7 +221,7 @@ namespace MissionViewer
             mission = m; details = m == null ? null : new Details(m); selected = null; reloadBtn.Enabled = m != null;
             start.Visible = m == null; left.Visible = middle.Visible = right.Visible = m != null; Titles(); Arrange();
             if (m == null) { FillRecent(); return; }
-            if (!same || theatre != m.Theatre) { map.Mission = m; LoadCharts(); } else map.Replace(m);
+            if (!same || theatre != m.Theatre) { map.Mission = m; LoadBackground(); } else map.Replace(m);
             if (!same) search.Text = ""; FillList(); Pick(null, false, false);
         }
 
@@ -223,11 +234,16 @@ namespace MissionViewer
             header.Sub = "v" + AppInfo.Version + "  ·  " + Path.GetFileName(mission.FilePath) + "  ·  " + mission.Theatre + "  ·  " + Details.N(units) + " units, " + mission.Triggers.Count + " triggers, " + mission.Zones.Count + " zones";
         }
 
-        void LoadCharts()
+        void LoadBackground()
         {
+            Action redraw = delegate { Ui(delegate { map.Invalidate(); }); }; string cache = Path.Combine(baseDir, "cache"); OnlineSource online = OnlineSource.Find(MapIds[bgMap.Active]);
+            if (online != null)
+            {
+                map.Notice = mission.Projection == null ? "This map is not known: no background" : ""; map.Background = mission.Projection == null ? null : new OnlineMap(online, mission.Projection, cache, redraw); return;
+            }
             string t = Charts.FindTerrain(dcs, mission.Theatre);
-            map.Notice = t != null ? "" : dcs.Length == 0 ? "DCS not found: no chart (Layers > DCS folder)" : "This map is not installed: no chart";
-            map.Charts = t == null ? null : new Charts(t, Path.Combine(baseDir, "cache"), delegate { Ui(delegate { map.Invalidate(); }); });
+            map.Notice = t != null ? "" : dcs.Length == 0 ? "DCS not found: pick its folder or another map in Layers" : "This map is not installed: pick another one in Layers";
+            map.Background = t == null ? null : new Charts(t, cache, redraw);
         }
         void AskDcs()
         {
@@ -235,7 +251,7 @@ namespace MissionViewer
             {
                 d.Description = "Folder of DCS World (it contains Mods\\terrains). The charts of the maps are read from there."; d.SelectedPath = dcs; if (d.ShowDialog(this) != DialogResult.OK) return;
                 if (!DcsLocator.IsDcs(d.SelectedPath)) { MessageBox.Show(this, "This is not the folder of DCS World: Mods\\terrains is missing.", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
-                dcs = d.SelectedPath; settings.Set("DcsPath", dcs); SaveSettings(); if (mission != null) LoadCharts();
+                dcs = d.SelectedPath; settings.Set("DcsPath", dcs); SaveSettings(); if (mission != null) LoadBackground();
             }
         }
 
@@ -333,7 +349,7 @@ namespace MissionViewer
         {
             if (mission == null) return; if (o is Mission) o = null;
             if (o is Group && ((Group)o).Units.Count == 1) o = ((Group)o).Units[0];
-            selected = o; map.Notice = ""; map.Selected = o; if (o != null && !(o is Entry) && (show || !fromMap)) map.Show(o);
+            selected = o; if (map.Notice.StartsWith("Copied")) map.Notice = ""; map.Selected = o; if (o != null && !(o is Entry) && (show || !fromMap)) map.Show(o);
             detail.Card = o is Entry ? FileCard((Entry)o) : details.For(o ?? mission);
             if (fromMap && o != null) { int tab = o is Unit || o is Group ? 0 : o is Trigger ? 1 : o is Zone ? 2 : 3; if (tabs.Active != tab) { if (search.Text.Length > 0) search.Text = ""; tabs.Active = tab; } }
             list.Select(o == null && tabs.Active == 3 ? mission : InList(o), fromMap);

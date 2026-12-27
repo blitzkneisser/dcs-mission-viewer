@@ -88,6 +88,8 @@ namespace MissionViewer
         readonly double lon0, falseEast, falseNorth;
         public Projection(double meridian, double fe, double fn) { lon0 = meridian; falseEast = fe; falseNorth = fn; }
 
+        public double Meridian { get { return lon0; } }
+
         const double A = 6378137.0, F = 1 / 298.257223563, K0 = 0.9996, N = F / (2 - F), Rad = Math.PI / 180;
         const double R = A / (1 + N) * (1 + N * N / 4 + N * N * N * N / 64);
         static readonly double E = Math.Sqrt(F * (2 - F));

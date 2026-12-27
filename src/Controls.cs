@@ -182,6 +182,30 @@ namespace MissionViewer
         }
     }
 
+    // Row of choices, one of them is active: Full | Muted | Off
+    class Segments : Control
+    {
+        readonly string[] names; int active, hover = -1; public event EventHandler Changed;
+        public Segments(params string[] n)
+        {
+            names = n; Height = 26; Font = new Font("Segoe UI", 8.5f); Cursor = Cursors.Hand;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+        }
+        public int Active { get { return active; } set { active = value; Invalidate(); } }
+        Rectangle Rect(int i) { return Rectangle.FromLTRB(2 + (Width - 4) * i / names.Length, 2, 2 + (Width - 4) * (i + 1) / names.Length, Height - 2); }
+        int At(Point p) { for (int i = 0; i < names.Length; i++) if (Rect(i).Contains(p)) return i; return -1; }
+        protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); int h = At(e.Location); if (h != hover) { hover = h; Invalidate(); } }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hover = -1; Invalidate(); }
+        protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); int i = At(e.Location); if (i < 0 || i == active) return; Active = i; if (Changed != null) Changed(this, EventArgs.Empty); }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics; g.Clear(Theme.Behind(this)); g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (GraphicsPath p = Theme.Round(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), 12)) { using (SolidBrush b = new SolidBrush(Theme.Field)) g.FillPath(b, p); using (Pen k = new Pen(Theme.Border)) g.DrawPath(k, p); }
+            using (GraphicsPath p = Theme.Round(Rect(active), 10)) using (SolidBrush b = new SolidBrush(Theme.Orange)) g.FillPath(b, p);
+            for (int i = 0; i < names.Length; i++) TextRenderer.DrawText(g, names[i], Font, Rect(i), i == active ? Theme.Ink : i == hover ? Theme.Text : Theme.Dim, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+        }
+    }
+
     // Minimize / close button of the own title bar.
     class CaptionButton : Control
     {

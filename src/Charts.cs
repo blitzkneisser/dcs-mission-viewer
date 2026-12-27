@@ -65,7 +65,7 @@ namespace MissionViewer
         }
     }
 
-    public class Charts : IDisposable
+    public class Charts : IBackground
     {
         const int Workers = 3; const long CacheLimit = 300L << 20;
         readonly string folder, cacheDir; readonly Action changed;
@@ -77,7 +77,9 @@ namespace MissionViewer
         class Cached { public Bitmap Bmp; public long Used; }
         readonly Dictionary<string, Cached> cache = new Dictionary<string, Cached>(); long cacheBytes, clock;
         Bitmap overview; double ovX1, ovZ0, ovRes; volatile bool stop;
-        public string Status = "";
+        volatile string status = "";
+        public string Status { get { return status; } }
+        public string Credit { get { return ""; } }
         public bool Ready { get { return tiles.Count > 0; } }
 
         // The terrain folder whose entry.lua has the id of the mission's map, or null.
@@ -108,8 +110,8 @@ namespace MissionViewer
         {
             try
             {
-                Status = "Loading the chart..."; changed();
-                if (!Directory.Exists(folder)) { Status = "This map has no charts."; changed(); return; }
+                status = "Loading the chart..."; changed();
+                if (!Directory.Exists(folder)) { status = "This map has no charts."; changed(); return; }
                 long stamp = 0; List<Tile> found = new List<Tile>();
                 foreach (string f in Directory.GetFiles(folder, "*.sup5")) { byte[] b = File.ReadAllBytes(f); stamp += b.Length; found.AddRange(ReadPositions(b)); }
                 Dictionary<string, KeyValuePair<string, string>> z = new Dictionary<string, KeyValuePair<string, string>>(StringComparer.OrdinalIgnoreCase);
@@ -124,12 +126,12 @@ namespace MissionViewer
                     }
                     zipOf = z;
                 }
-                if (tiles.Count == 0) { Status = "The charts of this map could not be read."; changed(); return; }
+                if (tiles.Count == 0) { status = "The charts of this map could not be read."; changed(); return; }
                 for (int i = 0; i < Workers; i++) { Thread w = new Thread(Work); w.IsBackground = true; w.Priority = ThreadPriority.BelowNormal; w.Start(); }
                 MakeOverview(stamp);
-                Status = ""; if (!stop) changed();
+                status = ""; if (!stop) changed();
             }
-            catch (Exception x) { Log.Write("charts: " + x); Status = "The charts could not be read: " + x.Message; if (!stop) changed(); }
+            catch (Exception x) { Log.Write("charts: " + x); status = "The charts could not be read: " + x.Message; if (!stop) changed(); }
         }
 
         // Records in the .sup5 file: the corners (6 floats: x, 0, z of both) stand 214 bytes before the picture's name.
@@ -203,7 +205,7 @@ namespace MissionViewer
                 th[i].IsBackground = true; th[i].Priority = ThreadPriority.BelowNormal; th[i].Start();
             }
             foreach (Thread t in th)
-                while (!t.Join(700)) { if (stop) return; Status = "Preparing the overview of this map, only once: " + 100 * done / l.Count + " %"; Publish(Dds.ToBitmap(px, w, h), x1, z0, res); changed(); }
+                while (!t.Join(700)) { if (stop) return; status = "Preparing the overview of this map, only once: " + 100 * done / l.Count + " %"; Publish(Dds.ToBitmap(px, w, h), x1, z0, res); changed(); }
             if (stop) return;
             Publish(Dds.ToBitmap(px, w, h), x1, z0, res);
             if (failed == 0) try { Directory.CreateDirectory(cacheDir); using (Bitmap b = Dds.ToBitmap(px, w, h)) { b.Save(file + ".tmp", ImageFormat.Png); } if (!File.Exists(file)) File.Move(file + ".tmp", file); } catch (Exception x) { Log.Write("chart cache: " + x.Message); }

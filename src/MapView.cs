@@ -18,7 +18,7 @@ namespace MissionViewer
         public static List<Layer> All()
         {
             return new List<Layer>(new Layer[] {
-                new Layer("MAP", "Chart", "DCS chart", true), new Layer("MAP", "Dim", "Darken the chart", true), new Layer("MAP", "Grid", "Grid (km)", false),
+                new Layer("MAP", "Grid", "Grid (km)", false),
                 new Layer("MAP", "Airfields", "Airfields", true), new Layer("MAP", "Bullseye", "Bullseye", true),
                 new Layer("SIDES", "Blue", "Blue", true), new Layer("SIDES", "Red", "Red", true), new Layer("SIDES", "Neutral", "Neutral", true),
                 new Layer("UNITS", "Plane", "Planes", true), new Layer("UNITS", "Helicopter", "Helicopters", true), new Layer("UNITS", "Vehicle", "Ground units", true),
@@ -33,7 +33,7 @@ namespace MissionViewer
 
     class MapView : Control
     {
-        Mission mission; Charts charts; object selected; readonly Dictionary<string, Layer> on = new Dictionary<string, Layer>();
+        Mission mission; IBackground background; object selected; readonly Dictionary<string, Layer> on = new Dictionary<string, Layer>();
         double cx, cz, mpp = 500;                              // centre of the view, metres per pixel
         Point down, last; bool dragging, moved; Point hoverAt; object hover;
         readonly List<RectangleF> taken = new List<RectangleF>();
@@ -47,7 +47,8 @@ namespace MissionViewer
         }
         public void SetLayers(List<Layer> l) { foreach (Layer x in l) on[x.Key] = x; }
         bool On(string key) { Layer l; return on.TryGetValue(key, out l) && l.On; }
-        public Charts Charts { get { return charts; } set { if (charts != null) charts.Dispose(); charts = value; Invalidate(); } }
+        public IBackground Background { get { return background; } set { if (background != null) background.Dispose(); background = value; Invalidate(); } }
+        public string Level = "full"; public bool Light;           // background "full", "muted" or "off"; Light: light map with dark symbols
         public Mission Mission { get { return mission; } set { mission = value; selected = hover = null; if (value != null) FitAll(); Invalidate(); } }
         public void Replace(Mission m) { mission = m; selected = hover = null; Invalidate(); }       // same file again: keep the view
         public object Selected { get { return selected; } set { selected = value; Invalidate(); } }
@@ -178,9 +179,13 @@ namespace MissionViewer
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            Graphics g = e.Graphics; g.Clear(BackColor); if (mission == null) return; taken.Clear(); bool chart = false;
-            if (charts != null && On("Chart")) { charts.Draw(g, XAt(Height), ZAt(0), XAt(0), ZAt(Width), mpp); chart = charts.Ready; }
-            if (chart && On("Dim")) using (SolidBrush b = new SolidBrush(Color.FromArgb(105, 0x14, 0x15, 0x17))) g.FillRectangle(b, ClientRectangle);
+            Graphics g = e.Graphics; g.Clear(Light ? Color.FromArgb(0xEC, 0xEB, 0xE6) : BackColor); if (mission == null) return; taken.Clear(); bool chart = false;
+            if (background != null && Level != "off")
+            {
+                background.Draw(g, XAt(Height), ZAt(0), XAt(0), ZAt(Width), mpp); chart = background.Ready;
+                int veil = Level == "muted" ? (Light ? 165 : 180) : (Light ? 25 : 95);           // keeps the symbols readable
+                if (chart) using (SolidBrush b = new SolidBrush(Light ? Color.FromArgb(veil, 0xFF, 0xFF, 0xFF) : Color.FromArgb(veil, 0x14, 0x15, 0x17))) g.FillRectangle(b, ClientRectangle);
+            }
             g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
             if (On("Grid") || !chart) DrawGrid(g);
             if (On("Drawings")) foreach (Drawing d in mission.Drawings) DrawDrawing(g, d);
@@ -204,34 +209,42 @@ namespace MissionViewer
             if (On("Zones") && On("ZoneNames")) foreach (Zone z in mission.Zones)
             {
                 double r = z.Radius / mpp; PointF p = P(z.X, z.Z);
-                if (z == selected || r > 14 || mpp < 60) Label_(g, z.Name, new PointF(p.X, p.Y + 5), Color.FromArgb(0xE8, 0xE0, 0xC8), z == selected);
+                if (z == selected || r > 14 || mpp < 60) Label_(g, z.Name, new PointF(p.X, p.Y + 5), Light ? Color.FromArgb(0x3A, 0x34, 0x22) : Color.FromArgb(0xE8, 0xE0, 0xC8), z == selected);
             }
-            DrawTip(g); DrawBarBelow(g);
+            DrawCredit(g); DrawTip(g); DrawBarBelow(g);
         }
         static int Rank(Group g) { return (g.Kind == Kind.Static ? 0 : g.Kind == Kind.Vehicle ? 10 : g.Kind == Kind.Ship ? 20 : 30) + (g.Flyable ? 5 : 0); }
 
         void DrawGrid(Graphics g)
         {
             double step = 1000; foreach (double s in new double[] { 1000, 5000, 10000, 50000, 100000, 500000 }) { step = s; if (s / mpp > 70) break; }
-            using (Pen p = new Pen(Color.FromArgb(70, 0xB0, 0xB4, 0xBA)))
+            using (Pen p = new Pen(Light ? Color.FromArgb(90, 0x50, 0x54, 0x5A) : Color.FromArgb(70, 0xB0, 0xB4, 0xBA)))
             {
                 for (double x = Math.Ceiling(XAt(Height) / step) * step; x < XAt(0); x += step) { float y = P(x, cz).Y; g.DrawLine(p, 0, y, Width, y); }
                 for (double z = Math.Ceiling(ZAt(0) / step) * step; z < ZAt(Width); z += step) { float x = P(cx, z).X; g.DrawLine(p, x, 0, x, Height); }
             }
         }
 
-        static readonly Color Dark = Color.FromArgb(200, 0x10, 0x11, 0x13);
+        // Dark map: light symbols with a dark rim. Light map: dark symbols with a light rim.
+        Color Rim { get { return Light ? Color.FromArgb(215, 0xFF, 0xFF, 0xFF) : Color.FromArgb(200, 0x10, 0x11, 0x13); } }
+        Color Edge { get { return Light ? Color.White : Color.FromArgb(0x10, 0x11, 0x13); } }
+        Color TextColor { get { return Light ? Color.FromArgb(0x1C, 0x1D, 0x20) : Theme.Text; } }
+        Color Accent { get { return Light ? Color.FromArgb(0xC4, 0x55, 0x00) : Theme.Orange; } }
+        Color AccentHot { get { return Light ? Color.FromArgb(0x9A, 0x40, 0x00) : Theme.OrangeHot; } }
+        Color Of(Side s) { return !Light ? Theme.Of(s) : s == Side.Blue ? Color.FromArgb(0x0A, 0x4A, 0xA6) : s == Side.Red ? Color.FromArgb(0xB0, 0x1E, 0x18) : Color.FromArgb(0x55, 0x50, 0x18); }
+        // Colours chosen in the mission: too bright ones would vanish on a light map
+        Color Readable(Color c) { return Light && c.GetBrightness() > 0.62f ? Color.FromArgb(c.A, c.R * 2 / 5, c.G * 2 / 5, c.B * 2 / 5) : c; }
 
         void DrawZone(Graphics g, Zone z, bool strong)
         {
-            bool sel = z == selected || strong; PointF c = P(z.X, z.Z); float r = Lim(z.Radius / mpp); Color line = sel ? Theme.Orange : Color.FromArgb(230, (int)(z.Argb >> 16 & 255), (int)(z.Argb >> 8 & 255), (int)(z.Argb & 255));
+            bool sel = z == selected || strong; PointF c = P(z.X, z.Z); float r = Lim(z.Radius / mpp); Color line = sel ? Accent : Readable(Color.FromArgb(230, (int)(z.Argb >> 16 & 255), (int)(z.Argb >> 8 & 255), (int)(z.Argb & 255)));
             if (z.Quad == null ? !Near(c, r) || r > 20000 : false) return;
             using (GraphicsPath p = new GraphicsPath())
             {
                 if (z.Quad != null) { PointF[] q = new PointF[z.Quad.Length / 2]; for (int i = 0; i < q.Length; i++) q[i] = P(z.Quad[2 * i], z.Quad[2 * i + 1]); p.AddPolygon(q); }
                 else { r = Math.Max(2.5f, r); p.AddEllipse(c.X - r, c.Y - r, 2 * r, 2 * r); }
                 using (SolidBrush b = new SolidBrush(Color.FromArgb(sel ? 50 : (int)Math.Min(70, z.Argb >> 24), line))) g.FillPath(b, p);
-                using (Pen k = new Pen(Color.FromArgb(130, Dark), sel ? 4.5f : 3f)) g.DrawPath(k, p);
+                using (Pen k = new Pen(Color.FromArgb(130, Rim), sel ? 4.5f : 3f)) g.DrawPath(k, p);
                 using (Pen k = new Pen(line, sel ? 2.2f : 1.2f)) g.DrawPath(k, p);
             }
         }
@@ -255,42 +268,55 @@ namespace MissionViewer
                 using (Font f = new Font("Segoe UI", size))
                 {
                     SizeF s = g.MeasureString(d.Text, f); RectangleF r = new RectangleF(at.X, at.Y, s.Width + 6, s.Height + 4);
-                    if (fill.A > 0) using (SolidBrush b = new SolidBrush(fill)) g.FillRectangle(b, r); if (line.A == 0) line = Theme.Text;
+                    if (fill.A > 0) using (SolidBrush b = new SolidBrush(fill)) g.FillRectangle(b, r); if (line.A == 0) line = TextColor;
                     using (SolidBrush b = new SolidBrush(line)) g.DrawString(d.Text, f, b, r.X + 3, r.Y + 2);
                 }
             }
-            else if (d.Kind == "Icon" && Near(at, 20)) using (Pen p = new Pen(line.A > 0 ? line : Theme.Text, 2)) { g.DrawLine(p, at.X - 5, at.Y, at.X + 5, at.Y); g.DrawLine(p, at.X, at.Y - 5, at.X, at.Y + 5); g.DrawEllipse(p, at.X - 5, at.Y - 5, 10, 10); }
+            else if (d.Kind == "Icon" && Near(at, 20)) using (Pen p = new Pen(line.A > 0 ? line : TextColor, 2)) { g.DrawLine(p, at.X - 5, at.Y, at.X + 5, at.Y); g.DrawLine(p, at.X, at.Y - 5, at.X, at.Y + 5); g.DrawEllipse(p, at.X - 5, at.Y - 5, 10, 10); }
         }
 
         void DrawField(Graphics g, Field f)
         {
-            PointF p = P(f.Info.X, f.Info.Z); if (!Near(p, 200) && mpp > 5) return; Color c = Theme.Of(f.Side); bool any = false;
+            PointF p = P(f.Info.X, f.Info.Z); if (!Near(p, 200) && mpp > 5) return; Color c = Of(f.Side);
             if (mpp < 60) foreach (Runway r in f.Info.Runways) if (r.Exact)
             {
-                any = true; float w = (float)Math.Max(3, 45 / mpp);
-                using (Pen k = new Pen(Dark, w + 2.5f)) g.DrawLine(k, P(r.X1, r.Z1), P(r.X2, r.Z2)); using (Pen k = new Pen(Color.FromArgb(0xB8, 0xBC, 0xC2), w)) g.DrawLine(k, P(r.X1, r.Z1), P(r.X2, r.Z2));
+                float w = (float)Math.Max(3, 45 / mpp);
+                using (Pen k = new Pen(Rim, w + 2.5f)) g.DrawLine(k, P(r.X1, r.Z1), P(r.X2, r.Z2)); using (Pen k = new Pen(Light ? Color.FromArgb(0x4A, 0x4E, 0x55) : Color.FromArgb(0xB8, 0xBC, 0xC2), w)) g.DrawLine(k, P(r.X1, r.Z1), P(r.X2, r.Z2));
             }
             if (mpp > 1500 && f.Side == Side.Neutral && f != selected) return;
-            float s = mpp > 700 ? 4 : 6.5f;
-            using (SolidBrush b = new SolidBrush(Color.FromArgb(any ? 120 : 220, Dark))) g.FillEllipse(b, p.X - s - 1, p.Y - s - 1, 2 * s + 2, 2 * s + 2); using (Pen k = new Pen(c, 1.8f))
+            float s = mpp > 700 ? 5 : 8; AirfieldSign(g, f, p, s, c);
+            if (On("Labels") && (mpp < 350 || f == selected)) Label_(g, f.Info.Name, new PointF(p.X, p.Y + s + 5), c, f == selected);
+        }
+
+        // As on aviation charts: disc with four ticks and the direction of the runway; a disc with an H for places without one.
+        void AirfieldSign(Graphics g, Field f, PointF p, float s, Color c)
+        {
+            float t = s + 3.5f; bool pad = f.Info.Runways.Count == 0; if (pad) s -= 1;
+            using (Pen rim = new Pen(Rim, 5)) using (Pen k = new Pen(c, 2.4f))
             {
-                g.DrawEllipse(k, p.X - s, p.Y - s, 2 * s, 2 * s);
-                if (f.Info.Runways.Count > 0) { double a = f.Info.Runways[0].Heading * Math.PI / 180; float dx = (float)Math.Sin(a) * s, dy = -(float)Math.Cos(a) * s; g.DrawLine(k, p.X - dx, p.Y - dy, p.X + dx, p.Y + dy); }
+                if (!pad) { g.DrawLine(rim, p.X - t - 1, p.Y, p.X + t + 1, p.Y); g.DrawLine(rim, p.X, p.Y - t - 1, p.X, p.Y + t + 1); }
+                using (SolidBrush b = new SolidBrush(Rim)) g.FillEllipse(b, p.X - s - 1.6f, p.Y - s - 1.6f, 2 * s + 3.2f, 2 * s + 3.2f);
+                if (!pad) { g.DrawLine(k, p.X - t, p.Y, p.X + t, p.Y); g.DrawLine(k, p.X, p.Y - t, p.X, p.Y + t); }
+                using (SolidBrush b = new SolidBrush(c)) g.FillEllipse(b, p.X - s, p.Y - s, 2 * s, 2 * s);
             }
-            if (On("Labels") && (mpp < 350 || f == selected)) Label_(g, f.Info.Name, new PointF(p.X, p.Y + s + 1), c, f == selected);
+            using (Pen k = new Pen(Edge, s > 6 ? 2.6f : 2f))
+            {
+                if (pad) { float h = s * 0.5f, w = s * 0.38f; k.Width = 1.7f; g.DrawLine(k, p.X - w, p.Y - h, p.X - w, p.Y + h); g.DrawLine(k, p.X + w, p.Y - h, p.X + w, p.Y + h); g.DrawLine(k, p.X - w, p.Y, p.X + w, p.Y); return; }
+                double a = f.Info.Runways[0].Heading * Math.PI / 180; float dx = (float)Math.Sin(a) * (s - 1.8f), dy = -(float)Math.Cos(a) * (s - 1.8f); g.DrawLine(k, p.X - dx, p.Y - dy, p.X + dx, p.Y + dy);
+            }
         }
 
         void DrawBullseye(Graphics g, Side side, double[] b)
         {
-            PointF p = P(b[0], b[1]); if (!Near(p, 20)) return; using (Pen o = new Pen(Dark, 4)) g.DrawEllipse(o, p.X - 9, p.Y - 9, 18, 18);
-            using (Pen k = new Pen(Theme.Of(side), 1.8f)) { g.DrawEllipse(k, p.X - 9, p.Y - 9, 18, 18); g.DrawEllipse(k, p.X - 4, p.Y - 4, 8, 8); g.DrawLine(k, p.X - 13, p.Y, p.X + 13, p.Y); g.DrawLine(k, p.X, p.Y - 13, p.X, p.Y + 13); }
+            PointF p = P(b[0], b[1]); if (!Near(p, 20)) return; using (Pen o = new Pen(Rim, 4)) g.DrawEllipse(o, p.X - 9, p.Y - 9, 18, 18);
+            using (Pen k = new Pen(Of(side), 1.8f)) { g.DrawEllipse(k, p.X - 9, p.Y - 9, 18, 18); g.DrawEllipse(k, p.X - 4, p.Y - 4, 8, 8); g.DrawLine(k, p.X - 13, p.Y, p.X + 13, p.Y); g.DrawLine(k, p.X, p.Y - 13, p.X, p.Y + 13); }
         }
 
         void DrawRings(Graphics g)
         {
             foreach (Group x in mission.Groups)
             {
-                if (x.Kind == Kind.Static || x.Kind == Kind.Plane || x.Kind == Kind.Helicopter || !Visible_(x)) continue; Color c = Theme.Of(x.Side); List<double> seen = new List<double>();
+                if (x.Kind == Kind.Static || x.Kind == Kind.Plane || x.Kind == Kind.Helicopter || !Visible_(x)) continue; Color c = Of(x.Side); List<double> seen = new List<double>();
                 foreach (Unit u in x.Units)
                 {
                     if (u.Info == null || (u.Class != "AirDefence" && u.Class != "Ship")) continue;       // one ring per range and group is enough
@@ -309,13 +335,13 @@ namespace MissionViewer
         void DrawRoute(Graphics g, Group x, bool strong)
         {
             if (x.Route.Count < 2) return; PointF[] q = new PointF[x.Route.Count]; for (int i = 0; i < q.Length; i++) q[i] = P(x.Route[i].X, x.Route[i].Z);
-            Color c = strong ? Theme.Orange : Color.FromArgb(150, Theme.Of(x.Side));
-            if (strong) using (Pen k = new Pen(Dark, 5)) g.DrawLines(k, q);
+            Color c = strong ? Accent : Color.FromArgb(150, Of(x.Side));
+            if (strong) using (Pen k = new Pen(Rim, 5)) g.DrawLines(k, q);
             using (Pen k = new Pen(c, strong ? 2.2f : 1.1f)) g.DrawLines(k, q); if (!strong) return;
             for (int i = 0; i < q.Length; i++)
             {
-                if (!Near(q[i], 10)) continue; using (SolidBrush b = new SolidBrush(Dark)) g.FillEllipse(b, q[i].X - 5, q[i].Y - 5, 10, 10); using (Pen k = new Pen(c, 1.8f)) g.DrawEllipse(k, q[i].X - 4.5f, q[i].Y - 4.5f, 9, 9);
-                Waypoint w = x.Route[i]; if (i > 0) Label_(g, w.Number + (w.Name.Length > 0 && w.Name != w.Number.ToString() ? " " + w.Name : ""), new PointF(q[i].X, q[i].Y + 5), Theme.OrangeHot, false);
+                if (!Near(q[i], 10)) continue; using (SolidBrush b = new SolidBrush(Rim)) g.FillEllipse(b, q[i].X - 5, q[i].Y - 5, 10, 10); using (Pen k = new Pen(c, 1.8f)) g.DrawEllipse(k, q[i].X - 4.5f, q[i].Y - 4.5f, 9, 9);
+                Waypoint w = x.Route[i]; if (i > 0) Label_(g, w.Number + (w.Name.Length > 0 && w.Name != w.Number.ToString() ? " " + w.Name : ""), new PointF(q[i].X, q[i].Y + 5), AccentHot, false);
             }
         }
 
@@ -327,12 +353,12 @@ namespace MissionViewer
 
         void Symbol(Graphics g, Unit u, PointF p, int count)
         {
-            Group x = u.Group; Color c = Theme.Of(x.Side); if (x.Late) c = Color.FromArgb(165, c); bool player = u.Client || u.Player; float s = mpp > 900 ? 0.7f : 1f;
-            using (SolidBrush fill = new SolidBrush(c)) using (Pen edge = new Pen(Color.FromArgb(x.Late ? 170 : 255, 0x10, 0x11, 0x13), 1.4f)) using (Pen ink = new Pen(edge.Color, 1.5f))
+            Group x = u.Group; Color c = Of(x.Side); if (x.Late) c = Color.FromArgb(165, c); bool player = u.Client || u.Player; float s = mpp > 900 ? 0.7f : 1f;
+            using (SolidBrush fill = new SolidBrush(c)) using (Pen edge = new Pen(Color.FromArgb(x.Late ? 170 : 255, Edge), 1.4f)) using (Pen ink = new Pen(edge.Color, 1.5f))
             {
                 if (x.Late) edge.DashStyle = DashStyle.Dash;
                 if (x.Kind == Kind.Static) { float r = 3.2f * s; g.FillRectangle(fill, p.X - r, p.Y - r, 2 * r, 2 * r); g.DrawRectangle(edge, p.X - r, p.Y - r, 2 * r, 2 * r); return; }
-                if (player) using (Pen o = new Pen(Theme.Orange, 1.8f)) g.DrawEllipse(o, p.X - 11 * s, p.Y - 11 * s, 22 * s, 22 * s);
+                if (player) using (Pen o = new Pen(Accent, 1.8f)) g.DrawEllipse(o, p.X - 11 * s, p.Y - 11 * s, 22 * s, 22 * s);
                 if (x.Kind == Kind.Vehicle) { Ground(g, u, p, s, fill, edge, ink); }
                 else
                 {
@@ -341,13 +367,13 @@ namespace MissionViewer
                     else if (x.Kind == Kind.Helicopter)
                     {
                         Poly(g, fill, edge, 0, -6, 2.6f, -3, 2.4f, 2, 0.8f, 4, 0.8f, 9, -0.8f, 9, -0.8f, 4, -2.4f, 2, -2.6f, -3);
-                        using (Pen o = new Pen(Color.FromArgb(230, 0x10, 0x11, 0x13), 3.4f)) { g.DrawLine(o, -7, -8, 7, 6); g.DrawLine(o, 7, -8, -7, 6); } using (Pen r = new Pen(c, 1.6f)) { g.DrawLine(r, -7, -8, 7, 6); g.DrawLine(r, 7, -8, -7, 6); }
+                        using (Pen o = new Pen(Color.FromArgb(230, Edge), 3.4f)) { g.DrawLine(o, -7, -8, 7, 6); g.DrawLine(o, 7, -8, -7, 6); } using (Pen r = new Pen(c, 1.6f)) { g.DrawLine(r, -7, -8, 7, 6); g.DrawLine(r, 7, -8, -7, 6); }
                     }
                     else Poly(g, fill, edge, 0, -10, 3.6f, -4, 3.6f, 8, -3.6f, 8, -3.6f, -4);
                     g.Restore(st);
                 }
             }
-            if (count > 1 && mpp < 500) using (Font f = new Font("Segoe UI Semibold", 6.5f)) using (SolidBrush b = new SolidBrush(Dark)) using (SolidBrush t = new SolidBrush(Theme.Text))
+            if (count > 1 && mpp < 500) using (Font f = new Font("Segoe UI Semibold", 6.5f)) using (SolidBrush b = new SolidBrush(Rim)) using (SolidBrush t = new SolidBrush(TextColor))
             { string n = count.ToString(); SizeF z = g.MeasureString(n, f); g.FillEllipse(b, p.X + 5, p.Y - 15, 12, 12); g.DrawString(n, f, t, p.X + 11 - z.Width / 2, p.Y - 9 - z.Height / 2); }
         }
         static void Poly(Graphics g, Brush b, Pen e, params float[] v)
@@ -356,7 +382,7 @@ namespace MissionViewer
         }
 
         // Ground units after the NATO pattern: blue rectangle, red diamond, neutral square, with a sign for the kind of unit.
-        static void Ground(Graphics g, Unit u, PointF p, float s, Brush fill, Pen edge, Pen ink)
+        void Ground(Graphics g, Unit u, PointF p, float s, Brush fill, Pen edge, Pen ink)
         {
             float w = 9 * s, h = 6 * s; Side side = u.Group.Side;
             if (side == Side.Red) { w = h = 9 * s; PointF[] d = { new PointF(p.X, p.Y - h), new PointF(p.X + w, p.Y), new PointF(p.X, p.Y + h), new PointF(p.X - w, p.Y) }; g.FillPolygon(fill, d); g.DrawPolygon(edge, d); }
@@ -372,14 +398,14 @@ namespace MissionViewer
             }
         }
 
-        static void Mark(Graphics g, PointF p) { using (Pen k = new Pen(Dark, 5)) g.DrawEllipse(k, p.X - 15, p.Y - 15, 30, 30); using (Pen k = new Pen(Theme.Orange, 2.4f)) g.DrawEllipse(k, p.X - 15, p.Y - 15, 30, 30); }
+        void Mark(Graphics g, PointF p) { using (Pen k = new Pen(Rim, 5)) g.DrawEllipse(k, p.X - 15, p.Y - 15, 30, 30); using (Pen k = new Pen(Accent, 2.4f)) g.DrawEllipse(k, p.X - 15, p.Y - 15, 30, 30); }
 
         void LabelGroup(Graphics g, Group x)
         {
             bool sel = x == selected || (selected is Unit && ((Unit)selected).Group == x); PointF p = P(x.Units[0].X, x.Units[0].Z); if (!Near(p, 40)) return;
             if (!sel && (mpp > (x.Flyable ? 700 : 260) || (x.Kind == Kind.Static && mpp > 12))) return;
             string t = On("Labels") ? x.Name : ""; if (On("Types")) t += (t.Length > 0 ? "  ·  " : "") + x.TypeSummary; if (t.Length > 60) t = t.Substring(0, 58) + "...";
-            Label_(g, t, new PointF(p.X, p.Y + (x.Kind == Kind.Static ? 4 : 11)), Theme.Of(x.Side), sel);
+            Label_(g, t, new PointF(p.X, p.Y + (x.Kind == Kind.Static ? 4 : 11)), Of(x.Side), sel);
         }
 
         // Centred text below a point; left out where it would cover another one, unless it is important.
@@ -387,8 +413,15 @@ namespace MissionViewer
         {
             if (t.Length == 0 || !Near(p, 60)) return; Size s = TextRenderer.MeasureText(g, t, Font, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
             RectangleF r = new RectangleF(p.X - s.Width / 2f - 3, p.Y, s.Width + 6, s.Height); if (!always) foreach (RectangleF o in taken) if (o.IntersectsWith(r)) return; taken.Add(r);
-            using (GraphicsPath q = Theme.Round(r, 4)) using (SolidBrush b = new SolidBrush(Color.FromArgb(175, 0x14, 0x15, 0x17))) g.FillPath(b, q);
+            using (GraphicsPath q = Theme.Round(r, 4)) using (SolidBrush b = new SolidBrush(Light ? Color.FromArgb(205, 0xFF, 0xFF, 0xFF) : Color.FromArgb(175, 0x14, 0x15, 0x17))) g.FillPath(b, q);
             TextRenderer.DrawText(g, t, Font, new Point((int)r.X + 3, (int)r.Y), c, TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
+        }
+
+        // The licences of the online maps ask for their credit on the map itself.
+        void DrawCredit(Graphics g)
+        {
+            if (background == null || Level == "off" || background.Credit.Length == 0) return; Size s = TextRenderer.MeasureText(background.Credit, Font); int w = Math.Min(s.Width, Width - 8); Rectangle r = new Rectangle(Width - w - 4, Height - 24 - s.Height - 4, w, s.Height + 2);
+            using (SolidBrush k = new SolidBrush(Light ? Color.FromArgb(200, 0xFF, 0xFF, 0xFF) : Color.FromArgb(190, 0x14, 0x15, 0x17))) g.FillRectangle(k, r); TextRenderer.DrawText(g, background.Credit, Font, r, TextColor, TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         }
 
         void DrawTip(Graphics g)
@@ -409,7 +442,7 @@ namespace MissionViewer
             Rectangle r = new Rectangle(0, Height - 24, Width, 24); using (SolidBrush b = new SolidBrush(Color.FromArgb(215, Theme.Back))) g.FillRectangle(b, r); string t = "";
             if (!hoverAt.IsEmpty) { double x = XAt(hoverAt.Y), z = ZAt(hoverAt.X); t = mission.Projection != null ? mission.Projection.LatLon(x, z) + "     " + mission.Projection.Mgrs(x, z) : "x " + x.ToString("0") + "  z " + z.ToString("0"); }
             TextRenderer.DrawText(g, t, Font, new Rectangle(10, r.Y, Width / 2, 24), Theme.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
-            string s = charts != null && On("Chart") ? charts.Status : Notice; double len = 1; foreach (double k in new double[] { 1, 2, 5, 10, 20, 50, 100, 200 }) { double m = k * 1852; if (m / mpp > 130) break; len = k; }
+            string s = Notice.Length == 0 && background != null && Level != "off" ? background.Status : Notice; double len = 1; foreach (double k in new double[] { 1, 2, 5, 10, 20, 50, 100, 200 }) { double m = k * 1852; if (m / mpp > 130) break; len = k; }
             float w = (float)(len * 1852 / mpp); string unit = len + " NM"; if (w > 200) { len = 100; foreach (double k in new double[] { 10, 50, 100, 500, 1000 }) { if (k / mpp > 130) break; len = k; } w = (float)(len / mpp); unit = len + " m"; }
             float x0 = Width - 14 - w; using (Pen k = new Pen(Theme.Text, 1.5f)) { g.DrawLine(k, x0, r.Y + 15, x0 + w, r.Y + 15); g.DrawLine(k, x0, r.Y + 10, x0, r.Y + 15); g.DrawLine(k, x0 + w, r.Y + 10, x0 + w, r.Y + 15); }
             TextRenderer.DrawText(g, unit, Font, new Rectangle((int)x0 - 80, r.Y, 74, 24), Theme.Dim, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);

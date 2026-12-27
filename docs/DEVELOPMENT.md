@@ -20,6 +20,7 @@ C# 5 means: no `$"..."`, `?.`, `nameof`, `out var` or expression-bodied members.
 | `src\Details.cs` | Decides what the panel on the right shows: `Card` > `Section` > `Row`. No drawing. |
 | `src\Data.cs` | The tables of `data\` (built into the exe) and the map projection: DCS metres, latitude/longitude, MGRS. |
 | `src\Charts.cs` | Finds and draws the raster charts of the DCS installation, in background threads. |
+| `src\OnlineMap.cs` | `IBackground`, what the map view needs from a background, and the maps from the internet (`OnlineSource.All`). |
 | `src\MapView.cs` | The map: layers, symbols, labels, mouse. `Layer.All()` is the list of switches. |
 | `src\Controls.cs` | Theme and self-drawn controls. The first half is the same as in MissionScripting Manager. |
 | `src\Dialogs.cs` | Borderless window (`FramedForm`) and the window for scripts, texts and pictures. |
@@ -33,8 +34,12 @@ C# 5 means: no `$"..."`, `?.`, `nameof`, `out var` or expression-bodied members.
   that writes a new file and keeps everything it does not know; `LuaTable` keeps order and unknown keys for that reason.
 - Coordinates: DCS x is north, DCS y (in the mission file) or z (in the 3D world) is east. The code calls them `X` and `Z`.
 - No file of Eagle Dynamics goes into this repository or into a release: no charts, no pictures, no missions. That is
-  also why the screenshot in the README has the chart switched off:
+  also why the screenshot in the README shows OpenStreetMap and not a chart:
   `tests\work_ui\UiTest.exe shot <mission> <group> screenshot.png`.
+- Online maps: keep the rules of the servers (credit always visible on the map, own User-Agent, cache of at least 7 days,
+  never load more than the screen shows). Check licence and terms before adding a source.
+- Colours on the map come from `Of`, `Accent`, `TextColor`, `Rim` and `Edge` in `MapView`, never directly from `Theme`:
+  they differ between the dark and the light map.
 - No personal paths or data. Everything in English.
 
 ## File formats
@@ -51,12 +56,14 @@ The folder of a map is found by `['id']` in its `entry.lua`, which is the `theat
 
 **`data\*.tsv`**: made by `tools\make_data.py`, see the text at its top. Needed again when DCS has new units or maps.
 
-**`settings.ini`** (beside the exe): `DcsPath`, `Layer<Key>`, `Sections`, `Recent1..12`, `Window`, `LeftWidth`,
+**`settings.ini`** (beside the exe): `DcsPath`, `Layer<Key>`, `BackgroundMap` (dcs, osm, topo, sat),
+`BackgroundLevel` (full, muted, off), `MapMode` (dark, light), `Sections`, `Recent1..12`, `Window`, `LeftWidth`,
 `RightWidth`, `CheckForUpdates`, `UpdateManifestUrl` (for tests).
 
 ## Recipes
 
 - **New layer**: add a line in `Layer.All()`, ask for it with `On("Key")` in `MapView`. Switch and setting come by themselves.
+- **New online map**: a line in `OnlineSource.All`, its id in `MainForm.MapIds` and its name in `bgMap`, the credit in the README.
 - **New value in the details**: `Section.Add(label, value)` in `Details.cs`; empty values are left out.
 - **New kind of object**: class in `Mission.cs`, card in `Details.For`, list in `MainForm.FillList`, `MapView.Hits` and drawing.
 
@@ -68,6 +75,6 @@ The installer registers the ProgID `DCSMissionViewer.miz`, "Open with" and the a
 ## Release
 
 1. Set the version in `src\Version.cs`, write `release-notes\v<version>.md`.
-2. Run `tests\test.cmd` and `tests\ui.cmd`.
+2. Run `tests\test.cmd` and `tests\ui.cmd`; with `ONLINE=1` in the environment the second one also loads the online maps.
 3. Commit, tag `v<version>`, push both. The workflow builds, tests and publishes; the app finds the new version
    through `manifest.json` of the latest release.

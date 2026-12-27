@@ -15,6 +15,7 @@ src\Data.cs
 src\Mission.cs
 src\Details.cs
 src\Updater.cs
+src\OnlineMap.cs
 src\Charts.cs
 src\Controls.cs
 src\MapView.cs

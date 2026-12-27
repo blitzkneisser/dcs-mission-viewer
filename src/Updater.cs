@@ -114,12 +114,23 @@ namespace MissionViewer
 
     public static class Http
     {
-        static Http() { try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; } catch { } } // TLS 1.2
+        // TLS 1.2, and 1.3 where Windows has it (11 and later): the satellite server offers no 1.2 cipher that Windows knows.
+        static Http()
+        {
+            try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; } catch { }
+            try
+            {
+                int build; string v = Convert.ToString(Microsoft.Win32.Registry.GetValue("HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion", "CurrentBuildNumber", ""));
+                if (int.TryParse(v, out build) && build >= 20348) ServicePointManager.SecurityProtocol |= (SecurityProtocolType)12288;
+            }
+            catch { }
+        }
 
+        public static readonly string UserAgent = "DCSMissionViewer/" + AppInfo.Version + " (+https://github.com/" + AppInfo.Repo + ")";
         static WebClient Client()
         {
             WebClient w = new WebClient();
-            w.Headers[HttpRequestHeader.UserAgent] = "MissionViewer/" + AppInfo.Version;
+            w.Headers[HttpRequestHeader.UserAgent] = UserAgent;
             w.Encoding = Encoding.UTF8;
             return w;
         }

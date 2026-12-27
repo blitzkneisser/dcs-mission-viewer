@@ -20,10 +20,11 @@ static class UiTest
     static void Call(string method, params object[] args) { typeof(MainForm).GetMethod(method, Hidden).Invoke(form, args); }
     static void Pump(int ms) { DateTime end = DateTime.Now.AddMilliseconds(ms); while (DateTime.Now < end) { Application.DoEvents(); Thread.Sleep(5); } }
     static MapView Map { get { return Get<MapView>("map"); } }
-    static void Settle() { Pump(150); for (int i = 0; i < 600; i++) { Charts c = Map.Charts; if (c == null || (c.Status.Length == 0 && !c.Loading) || c.Status.StartsWith("This")) break; Pump(50); } Pump(250); }
+    static void Settle() { Pump(150); for (int i = 0; i < 600; i++) { IBackground c = Map.Background; if (c == null || (c.Status.Length == 0 && !c.Loading) || c.Status.StartsWith("This")) break; Pump(50); } Pump(250); }
     static void Shot(string name) { Settle(); using (Bitmap b = new Bitmap(form.Width, form.Height)) { form.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height)); b.Save(Path.Combine(dir, name + ".png")); } }
     // From the screen: shows round corners, which DrawToBitmap leaves out
     static void ScreenShot(string name) { form.TopMost = true; form.Activate(); Settle(); using (Bitmap b = new Bitmap(form.Width, form.Height)) { using (Graphics g = Graphics.FromImage(b)) g.CopyFromScreen(form.Location, Point.Empty, form.Size); b.Save(Path.Combine(dir, name + ".png")); } form.TopMost = false; }
+    static void Choose(string field, int i) { Segments s = Get<Segments>(field); if (s.Active != i) Mouse(s, "OnMouseDown", s.Width * (2 * i + 1) / (2 * (field == "bgMap" ? 4 : field == "bgLevel" ? 3 : 2)), 12, 0); }
     static void Layer(string key, bool on) { MiniToggle t = Get<Dictionary<string, MiniToggle>>("toggles")[key]; if (t.On != on) typeof(Control).GetMethod("OnClick", Hidden).Invoke(t, new object[] { EventArgs.Empty }); }
     static void Mouse(Control c, string what, int x, int y, int delta) { typeof(Control).GetMethod(what, Hidden, null, new Type[] { typeof(MouseEventArgs) }, null).Invoke(c, new object[] { new MouseEventArgs(MouseButtons.Left, 1, x, y, delta) }); }
     static void Open(string f) { Call("OpenMission", f); for (int i = 0; i < 400; i++) { Pump(10); Mission m = Get<Mission>("mission"); if (m != null && m.FilePath == Path.GetFullPath(f) && !form.UseWaitCursor) return; } Check("open " + f, false); }
@@ -36,7 +37,7 @@ static class UiTest
         Application.EnableVisualStyles(); form = new MainForm(null); form.Show();
         if (a[0] == "shot")
         {
-            Open(a[1]); foreach (string l in new string[] { "Chart", "Detection" }) Layer(l, false); foreach (string l in new string[] { "Grid", "AirRange" }) Layer(l, true); Settle();
+            Open(a[1]); Choose("bgMap", 1); Choose("bgLevel", 0); Layer("Detection", false); foreach (string l in new string[] { "Grid", "AirRange" }) Layer(l, true); Settle();
             foreach (Group g in Get<Mission>("mission").Groups) if (g.Name == a[2]) { Call("Pick", g, false, true); break; } Get<Control>("layerPanel").Visible = true; Pump(100); ScreenShot("readme"); File.Copy(Path.Combine(dir, "readme.png"), a[3], true); form.Close(); return 0;
         }
         Shot("1_start");
@@ -56,6 +57,10 @@ static class UiTest
         Get<Control>("layerPanel").Visible = true; ScreenShot("7_screen"); Get<Control>("layerPanel").Visible = false;
         foreach (string l in new string[] { "AirRange", "Detection", "Routes", "Grid", "Red" }) Layer(l, false); Layer("Red", true);
         Check("layers are saved", File.ReadAllText(Path.Combine(dir, "settings.ini")).Contains("LayerRed=true"));
+        Call("Pick", pick, true, true); string[] maps = { "dcs", "osm", "topo", "sat" };
+        for (int i = 0; i < 4; i++) if (i == 0 || Environment.GetEnvironmentVariable("ONLINE") == "1") { Choose("bgMap", i); Choose("bgMode", i % 2); Choose("bgLevel", 0); Shot("bg_" + maps[i] + "_near"); Map.FitAll(); Shot("bg_" + maps[i] + "_far"); Call("Pick", pick, true, true); if (i > 0) Check(maps[i] + " loaded: " + Map.Background.Status, Map.Background.Status.Length == 0); }
+        Choose("bgMap", 0); Choose("bgMode", 1); Choose("bgLevel", 1); Map.FitAll(); Shot("bg_light_muted"); Get<Control>("layerPanel").Visible = true; ScreenShot("bg_panel"); Get<Control>("layerPanel").Visible = false; Choose("bgLevel", 2); Shot("bg_light_off"); Choose("bgMode", 0); Choose("bgLevel", 1); Shot("bg_dark_muted"); Choose("bgLevel", 0);
+        Check("background choice is saved", File.ReadAllText(Path.Combine(dir, "settings.ini")).Contains("BackgroundLevel=full"));
         Get<TextBox>("search").Text = "zzz_nothing"; Pump(50); Get<TextBox>("search").Text = ""; tabs.Active = 0;
         form.WindowState = FormWindowState.Maximized; Pump(300); Rectangle wa = Screen.FromControl(form).WorkingArea; Check("maximised window leaves the taskbar free: " + form.Bounds, form.Bounds == wa); Shot("8_max"); form.WindowState = FormWindowState.Normal; Pump(200);
         Entry lua = m.Entries.Find(delegate(Entry e) { return e.Path.EndsWith(".lua"); });

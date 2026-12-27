@@ -48,6 +48,7 @@ static class CoreTest
 
     static void Tables()
     {
+        Check("web mercator", (int)OnlineMap.TileX(9.957, 10) == 540 && Math.Abs(OnlineMap.Lat(OnlineMap.TileY(49.6438, 10), 10) - 49.6438) < 1e-9 && Math.Abs(OnlineMap.Lon(OnlineMap.TileX(-115.04, 7), 7) + 115.04) < 1e-9);
         TypeInfo t = Data.Type("A-10C_2"); Check("type table", t != null && t.Class == "Plane");
         Check("predicate table", Data.Predicate("a_do_script") != null && Data.Predicate("c_time_after") != null);
         Check("airfields", Data.Airfields("Caucasus").Count >= 20 && Data.Airfields("SinaiMap").Count > 10 && Data.Airfields("Unknown").Count == 0);
