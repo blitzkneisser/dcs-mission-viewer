@@ -57,6 +57,9 @@ static class UiTest
         Get<Control>("layerPanel").Visible = true; ScreenShot("7_screen"); Get<Control>("layerPanel").Visible = false;
         foreach (string l in new string[] { "AirRange", "Detection", "Routes", "Grid", "Red" }) Layer(l, false); Layer("Red", true);
         Check("layers are saved", File.ReadAllText(Path.Combine(dir, "settings.ini")).Contains("LayerRed=true"));
+        tabs.Active = 4; List<KneeboardPage> pages = Get<List<KneeboardPage>>("pages"); Shot("k_1"); Check("kneeboard tab: " + pages.Count + " pages", Get<PageView>("page").Visible && !Map.Visible && Get<PageView>("page").HasPage == (pages.Count > 0));
+        if (pages.Count > 1) { Call("Turn", 1); Check("next page", Get<object>("selected") == pages[1]); PageView pv = Get<PageView>("page"); Mouse(pv, "OnMouseWheel", pv.Width / 2, 150, 360); Shot("k_2"); Call("Turn", pages.Count); ScreenShot("k_3"); }
+        tabs.Active = 0; Check("map is back", Map.Visible && !Get<PageView>("page").Visible && !(Get<object>("selected") is KneeboardPage));
         Call("Pick", pick, true, true); string[] maps = { "dcs", "osm", "topo", "sat" };
         for (int i = 0; i < 4; i++) if (i == 0 || Environment.GetEnvironmentVariable("ONLINE") == "1") { Choose("bgMap", i); Choose("bgMode", i % 2); Choose("bgLevel", 0); Shot("bg_" + maps[i] + "_near"); Map.FitAll(); Shot("bg_" + maps[i] + "_far"); Call("Pick", pick, true, true); if (i > 0) Check(maps[i] + " loaded: " + Map.Background.Status, Map.Background.Status.Length == 0); }
         Choose("bgMap", 0); Choose("bgMode", 1); Choose("bgLevel", 1); Map.FitAll(); Shot("bg_light_muted"); Get<Control>("layerPanel").Visible = true; ScreenShot("bg_panel"); Get<Control>("layerPanel").Visible = false; Choose("bgLevel", 2); Shot("bg_light_off"); Choose("bgMode", 0); Choose("bgLevel", 1); Shot("bg_dark_muted"); Choose("bgLevel", 0);
@@ -68,7 +71,7 @@ static class UiTest
         Call("Reload_"); Pump(1500); Check("reload", !form.UseWaitCursor);
         if (a.Length > 2)
         {
-            int n = 0; foreach (string f in Directory.GetFiles(a[2], "*.miz", SearchOption.AllDirectories)) { Open(f); n++; Mission q = Get<Mission>("mission"); for (int i = 0; i < 4; i++) { tabs.Active = i; Pump(15); } tabs.Active = 0; if (q.Groups.Count > 0) { Call("Pick", q.Groups[q.Groups.Count / 2], true, true); Pump(15); } }
+            int n = 0; foreach (string f in Directory.GetFiles(a[2], "*.miz", SearchOption.AllDirectories)) { Open(f); n++; Mission q = Get<Mission>("mission"); for (int i = 0; i < 5; i++) { tabs.Active = i; Pump(15); } tabs.Active = 0; if (q.Groups.Count > 0) { Call("Pick", q.Groups[q.Groups.Count / 2], true, true); Pump(15); } }
             Console.WriteLine("opened " + n + " missions, memory " + (System.Diagnostics.Process.GetCurrentProcess().PrivateMemorySize64 >> 20) + " MB");
         }
         form.Close(); Console.WriteLine(fails == 0 ? "all passed" : fails + " FAILED"); return fails == 0 ? 0 : 1;

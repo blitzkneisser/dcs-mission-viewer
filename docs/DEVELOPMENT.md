@@ -22,6 +22,8 @@ C# 5 means: no `$"..."`, `?.`, `nameof`, `out var` or expression-bodied members.
 | `src\Charts.cs` | Finds and draws the raster charts of the DCS installation, in background threads. |
 | `src\OnlineMap.cs` | `IBackground`, what the map view needs from a background, and the maps from the internet (`OnlineSource.All`). |
 | `src\MapView.cs` | The map: layers, symbols, labels, mouse. `Layer.All()` is the list of switches. |
+| `src\Kneeboards.cs` | Finds the kneeboard pages (mission and `Saved Games`) and shows one (`PageView`, takes the place of the map). |
+| `src\FileLink.cs` | Links `.miz` files with the app, for the button in the header. |
 | `src\Controls.cs` | Theme and self-drawn controls. The first half is the same as in MissionScripting Manager. |
 | `src\Dialogs.cs` | Borderless window (`FramedForm`) and the window for scripts, texts and pictures. |
 | `src\MainForm.cs` | Connects everything: lists, selection, settings, recent files, update. |
@@ -48,6 +50,9 @@ C# 5 means: no `$"..."`, `?.`, `nameof`, `out var` or expression-bodied members.
 `dictionary` (`DictKey_...` to text) and `mapResource` (`ResKey_...` to file name) beside scripts, sounds and pictures.
 The viewer reads triggers from `trigrules` (the readable form of the editor), not from `trig` (generated code).
 
+**Kneeboards**: `KNEEBOARD/IMAGES/` in the `.miz` is for all aircraft, `KNEEBOARD/<type>/IMAGES/` for one type. The player's own
+pages lie in `Saved Games\DCS\Kneeboard\<type>\`; only types that occur in the mission are listed. Order: file name.
+
 **Raster charts**: `<DCS>\Mods\terrains\<map>\RasterCharts\` holds `.sup5` index files and zips with 1024 x 1024 DXT5
 pictures (`.tif.dds`, north up). In a `.sup5`, the corners of a tile stand 214 bytes before its name as six floats
 (x0, 0, z0, x1, 0, z1); the name has its length as a 32-bit number in front. Upper and lower case of the names can
@@ -70,7 +75,9 @@ The folder of a map is found by `['id']` in its `entry.lua`, which is the `theat
 ## .miz files on double-click
 
 The installer registers the ProgID `DCSMissionViewer.miz`, "Open with" and the app's capabilities under
-`HKCU\Software`. The default program itself (`UserChoice`) is protected by Windows and is not touched.
+`HKCU\Software`. `FileLink.Register` makes the same entries for the portable version: change both together. The default
+program itself (`UserChoice`) is protected by Windows and is not touched. Without a `UserChoice` the button sets
+`Classes\.miz`, otherwise it opens the page of the app in the Windows settings.
 
 ## Release
 

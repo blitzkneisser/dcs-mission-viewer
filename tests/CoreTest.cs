@@ -16,7 +16,7 @@ static class CoreTest
 
     static int Main(string[] a)
     {
-        Directory.CreateDirectory(a[0]); Lua(); Coordinates(); Tables(); Synthetic(a[0]); Damaged(a[0]);
+        Directory.CreateDirectory(a[0]); Lua(); Coordinates(); Tables(); Synthetic(a[0]); KneeboardsAndLink(a[0]); Damaged(a[0]);
         if (a.Length > 1) RealFiles(a[1]);
         Console.WriteLine(fails == 0 ? "all passed" : fails + " FAILED"); return fails == 0 ? 0 : 1;
     }
@@ -54,10 +54,13 @@ static class CoreTest
         Check("airfields", Data.Airfields("Caucasus").Count >= 20 && Data.Airfields("SinaiMap").Count > 10 && Data.Airfields("Unknown").Count == 0);
     }
 
+    static readonly string Png = MakePng();
+    static string MakePng() { using (System.Drawing.Bitmap b = new System.Drawing.Bitmap(60, 80)) using (MemoryStream m = new MemoryStream()) { using (System.Drawing.Graphics g = System.Drawing.Graphics.FromImage(b)) g.Clear(System.Drawing.Color.Beige); b.Save(m, System.Drawing.Imaging.ImageFormat.Png); return Convert.ToBase64String(m.ToArray()); } }
+
     static void Zip(string path, params string[] nameText)
     {
         if (File.Exists(path)) File.Delete(path);
-        using (ZipArchive z = ZipFile.Open(path, ZipArchiveMode.Create)) for (int i = 0; i < nameText.Length; i += 2) using (StreamWriter w = new StreamWriter(z.CreateEntry(nameText[i]).Open(), new UTF8Encoding(false))) w.Write(nameText[i + 1]);
+        using (ZipArchive z = ZipFile.Open(path, ZipArchiveMode.Create)) for (int i = 0; i < nameText.Length; i += 2) using (Stream w = z.CreateEntry(nameText[i]).Open()) { byte[] b = nameText[i + 1] == Png ? Convert.FromBase64String(Png) : new UTF8Encoding(false).GetBytes(nameText[i + 1]); w.Write(b, 0, b.Length); }
     }
 
     public static string Sample(string dir)
@@ -75,7 +78,8 @@ static class CoreTest
               "[\"trigrules\"]={ [1]={ [\"predicate\"]=\"triggerOnce\", [\"comment\"]=\"Wake the SAM\", [\"eventlist\"]=\"\", [\"rules\"]={ [1]={ [\"predicate\"]=\"c_part_of_group_in_zone\", [\"group\"]=1, [\"zone\"]=9 } }, [\"actions\"]={ [1]={ [\"predicate\"]=\"a_activate_group\", [\"group\"]=2 }, [2]={ [\"predicate\"]=\"a_do_script_file\", [\"file\"]=\"ResKey_1\" } } } },\n" +
               "[\"goals\"]={ [1]={ [\"comment\"]=\"Win\", [\"score\"]=100, [\"side\"]=\"BLUE\", [\"predicate\"]=\"score\", [\"rules\"]={ [1]={ [\"predicate\"]=\"c_group_dead\", [\"group\"]=2 } } } } } -- end of mission",
             "l10n/DEFAULT/dictionary", "dictionary = { [\"DictKey_1\"]=\"Sample sortie\" }", "l10n/DEFAULT/mapResource", "mapResource = { [\"ResKey_1\"]=\"hello.lua\" }", "l10n/DEFAULT/hello.lua", "env.info('hello')",
-            "warehouses", "warehouses = { [\"airports\"]={ [22]={ [\"coalition\"]=\"BLUE\" } } }");
+            "warehouses", "warehouses = { [\"airports\"]={ [22]={ [\"coalition\"]=\"BLUE\" } } }",
+            "KNEEBOARD/IMAGES/02 Map.png", Png, "KNEEBOARD/IMAGES/01 Brief.png", Png, "KNEEBOARD/A-10C_2/IMAGES/01.png", Png, "KNEEBOARD/IMAGES/notes.txt", "no page");
         return f;
     }
 
@@ -94,6 +98,22 @@ static class CoreTest
         Check("sample: mission card", d.For(m).Title == "Sample sortie" && HasText(d.For(m), "2026-06-01") && HasText(d.For(m), "08:00:00"));
         Check("sample: read an entry", Encoding.UTF8.GetString(m.Read(m.FindEntry("hello.lua").Path)) == "env.info('hello')");
         Check("sample: file unchanged", Convert.ToBase64String(before) == Convert.ToBase64String(File.ReadAllBytes(f)));
+    }
+
+    static void KneeboardsAndLink(string dir)
+    {
+        Mission m = Mission.Load(Path.Combine(dir, "sample.miz")); string own = Path.Combine(dir, "Kneeboard"); foreach (string t in new string[] { "A-10C_2", "F-16C_50" }) { Directory.CreateDirectory(Path.Combine(own, t)); File.WriteAllBytes(Path.Combine(own, t, "own.png"), Convert.FromBase64String(Png)); }
+        List<KneeboardPage> p = Kneeboards.Find(m, own); string s = ""; foreach (KneeboardPage k in p) s += (k.Own ? "own " : "") + k.Aircraft + ":" + k.FileName + " " + k.Number + "/" + k.Count + "; ";
+        Check("kneeboards: " + s, s == ":01 Brief.png 1/2; :02 Map.png 2/2; A-10C_2:01.png 1/1; own A-10C_2:own.png 1/1; "); Check("kneeboards: without own folder", Kneeboards.Find(m, null).Count == 3 && p[0].Read(m).Length > 50 && p[3].Read(m).Length > 50);
+        const string test = @"Software\DCSMissionViewerTest"; try
+        {
+            using (Microsoft.Win32.RegistryKey r = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(test))
+            {
+                FileLink.Register(r, @"C:\Some Folder\MissionViewer.exe", false); Check("link: default untouched", r.OpenSubKey(@"Classes\.miz").GetValue("") == null); FileLink.Register(r, @"C:\Some Folder\MissionViewer.exe", true);
+                Check("link: entries", (string)r.OpenSubKey(@"Classes\.miz").GetValue("") == FileLink.ProgId && (string)r.OpenSubKey(@"Classes\" + FileLink.ProgId + @"\shell\open\command").GetValue("") == "\"C:\\Some Folder\\MissionViewer.exe\" \"%1\"" && (string)r.OpenSubKey(@"DCSMissionViewer\Capabilities\FileAssociations").GetValue(".miz") == FileLink.ProgId);
+            }
+        }
+        finally { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(test, false); }
     }
 
     static string LoadError(string f) { try { Mission.Load(f); return null; } catch (Exception e) { return e.GetType().Name + ": " + e.Message; } }

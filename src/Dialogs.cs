@@ -82,7 +82,7 @@ namespace MissionViewer
     {
         readonly TextBox box = new TextBox();
 
-        static string SizeText(long n) { return n >= 1 << 20 ? (n / 1048576.0).ToString("0.0") + " MB" : n >= 1024 ? n / 1024 + " KB" : n + " bytes"; }
+        public static string SizeText(long n) { return n >= 1 << 20 ? (n / 1048576.0).ToString("0.0") + " MB" : n >= 1024 ? n / 1024 + " KB" : n + " bytes"; }
         public static string Describe(Entry e) { return KindOf(e.Path) + ", " + SizeText(e.Size); }
         public static string KindOf(string path)
         {

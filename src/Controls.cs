@@ -307,7 +307,12 @@ namespace MissionViewer
         }
         public int Active { get { return active; } set { if (active == value) return; active = value; Invalidate(); if (Changed != null) Changed(this, EventArgs.Empty); } }
         public void SetText(int i, string t) { tabs[i] = t; Invalidate(); }
-        Rectangle Rect(int i) { return Rectangle.FromLTRB(Width * i / tabs.Length, 0, Width * (i + 1) / tabs.Length, Height); }
+        // As wide as their text needs, the rest is shared
+        Rectangle Rect(int i)
+        {
+            int sum = 0, before = 0, own = 0; for (int k = 0; k < tabs.Length; k++) { int w = TextRenderer.MeasureText(tabs[k], Font, Size.Empty, TextFormatFlags.NoPadding).Width + 6; if (k < i) before += w; if (k == i) own = w; sum += w; }
+            return Rectangle.FromLTRB(Width * before / sum, 0, Width * (before + own) / sum, Height);
+        }
         int At(Point p) { for (int i = 0; i < tabs.Length; i++) if (Rect(i).Contains(p)) return i; return -1; }
         protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); int h = At(e.Location); if (h != hover) { hover = h; Invalidate(); } }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hover = -1; Invalidate(); }
