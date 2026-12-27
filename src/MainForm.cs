@@ -27,7 +27,8 @@ namespace MissionViewer
         readonly RoundButton layerBtn = new RoundButton("Layers", false), fitBtn = new RoundButton("Fit", false), inBtn = new RoundButton("+", false), outBtn = new RoundButton("−", false);
         readonly Segments bgMap = new Segments("DCS", "OSM", "Topo", "Satellite"), bgLevel = new Segments("Full", "Muted", "Off"), bgMode = new Segments("Dark", "Light");
         readonly ItemList recent = new ItemList(); readonly Label startText = new Label(); readonly RoundButton startOpen = new RoundButton("Open a mission...", true), assoc = new RoundButton("", false), linkBtn = new RoundButton("", false);
-        readonly PageView page = new PageView(); readonly RoundButton prevBtn = new RoundButton("‹", false), nextBtn = new RoundButton("›", false), pageFit = new RoundButton("Fit", false), pageSave = new RoundButton("Save as...", false); List<KneeboardPage> pages = new List<KneeboardPage>();
+        readonly PageView page = new PageView(); readonly RoundButton prevBtn = new RoundButton("‹", false), nextBtn = new RoundButton("›", false), pageFit = new RoundButton("Fit", false), pageSave = new RoundButton("Save as...", false); 
+        readonly Segments pageKind = new Segments("Mission", "Aircraft"); List<KneeboardPage> allPages = new List<KneeboardPage>(), pages = new List<KneeboardPage>();     // pages: those of the chosen kind
         int leftW, rightW, grab;                               // widths of the side panels, grab: which gap is being dragged (1, 2)
 
         public MainForm(string file)
@@ -75,7 +76,7 @@ namespace MissionViewer
             search.TextChanged += delegate { FillList(); }; tabs.Changed += delegate { FillList(); ShowPages(); };
             search.KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Escape) { search.Text = ""; e.SuppressKeyPress = true; } else if (e.KeyCode == Keys.Down) { list.Focus(); e.SuppressKeyPress = true; } };
             list.Picked += delegate { Pick(list.Selected, false, false); }; list.Opened += delegate { if (list.Selected is Entry) Follow(list.Selected); else Pick(list.Selected, true, false); };
-            left.Controls.AddRange(new Control[] { searchPanel, tabs, list });
+            pageKind.Visible = false; pageKind.Changed += delegate { ChoosePages(pageKind.Active); FillList(); ShowPages(); }; left.Controls.AddRange(new Control[] { searchPanel, tabs, pageKind, list });
         }
 
         void BuildMiddle()
@@ -141,7 +142,7 @@ namespace MissionViewer
             int l = Math.Min(leftW, w / 3), r = Math.Min(rightW, w * 2 / 5);
             start.Bounds = new Rectangle(14, Top_, w - 28, h);
             left.Bounds = new Rectangle(14, Top_, l, h); right.Bounds = new Rectangle(w - 14 - r, Top_, r, h); middle.Bounds = new Rectangle(14 + l + Gap, Top_, w - 28 - l - r - 2 * Gap, h);
-            searchPanel.Bounds = new Rectangle(8, 8, l - 16, 30); tabs.Bounds = new Rectangle(6, 42, l - 12, 30); list.Bounds = new Rectangle(4, 76, l - 8, h - 84);
+            searchPanel.Bounds = new Rectangle(8, 8, l - 16, 30); tabs.Bounds = new Rectangle(6, 42, l - 12, 30); int top = tabs.Active == 4 ? 114 : 76; pageKind.Bounds = new Rectangle(10, 80, l - 20, 26); list.Bounds = new Rectangle(4, top, l - 8, h - top - 8);
             map.Bounds = new Rectangle(4, 4, middle.Width - 8, h - 8); int x = map.Width - 10;
             layerBtn.Bounds = new Rectangle(x - 80, 10, 80, 28); fitBtn.Bounds = new Rectangle(x - 80 - 60, 10, 54, 28); outBtn.Bounds = new Rectangle(x - 140 - 40, 10, 34, 28); inBtn.Bounds = new Rectangle(x - 180 - 40, 10, 34, 28);
             page.Bounds = map.Bounds; pageSave.Bounds = new Rectangle(x - 90, 10, 90, 28); pageFit.Bounds = new Rectangle(x - 150, 10, 54, 28); prevBtn.Bounds = new Rectangle(10, 10, 40, 28); nextBtn.Bounds = new Rectangle(56, 10, 40, 28);
@@ -225,7 +226,7 @@ namespace MissionViewer
             bool same = m != null && mission != null && string.Equals(m.FilePath, mission.FilePath, StringComparison.OrdinalIgnoreCase); string theatre = mission == null ? null : mission.Theatre;
             mission = m; details = m == null ? null : new Details(m); selected = null; reloadBtn.Enabled = m != null;
             start.Visible = m == null; left.Visible = middle.Visible = right.Visible = m != null; Titles(); Arrange();
-            if (m == null) { FillRecent(); return; } pages = Kneeboards.Find(m, Kneeboards.OwnFolder(m.FilePath));
+            if (m == null) { FillRecent(); return; } allPages = Kneeboards.Find(m, Kneeboards.OwnFolder(m.FilePath)); ChoosePages(same ? pageKind.Active : allPages.Count > 0 && allPages[0].Own ? 1 : 0);
             if (!same || theatre != m.Theatre) { map.Mission = m; LoadBackground(); } else map.Replace(m);
             if (!same) search.Text = ""; FillList(); Pick(null, false, false); ShowPages();
         }
@@ -312,11 +313,11 @@ namespace MissionViewer
                 }
             else if (tabs.Active == 4)
             {
-                list.Empty = search.Text.Length > 0 ? list.Empty : "This mission has no kneeboard pages, and there are none of your own for its aircraft."; List<ListItem> p = new List<ListItem>(); string head = null;
+                list.Empty = search.Text.Length > 0 ? list.Empty : pageKind.Active == 0 ? "This mission has no kneeboard pages." : "You have no kneeboard pages of your own for the aircraft in this mission."; List<ListItem> p = new List<ListItem>(); string head = null;
                 foreach (KneeboardPage k in pages)
                 {
-                    string type = k.Aircraft.Length == 0 ? "All aircraft" : Data.TypeName(k.Aircraft), h = (k.Own ? "My kneeboard" : "Mission") + "  ·  " + type; h = h.ToUpperInvariant(); if (h != head) { AddPart(l, head, Theme.Orange, p); p = new List<ListItem>(); head = h; }
-                    if (Match(k.FileName, k.Aircraft, type, k.Own ? "my kneeboard" : "mission")) p.Add(Item(k, k.Title, "Page " + k.Number + " of " + k.Count + "  ·  " + ContentDialog.SizeText(k.Size), "", Color.Empty));
+                    string type = k.Aircraft.Length == 0 ? "All aircraft" : Data.TypeName(k.Aircraft), h = type.ToUpperInvariant(); if (h != head) { AddPart(l, head, Theme.Orange, p); p = new List<ListItem>(); head = h; }
+                    if (Match(k.FileName, k.Aircraft, type, "")) p.Add(Item(k, k.Title, "Page " + k.Number + " of " + k.Count + "  ·  " + ContentDialog.SizeText(k.Size), "", Color.Empty));
                 }
                 AddPart(l, head, Theme.Orange, p);
             }
@@ -337,7 +338,7 @@ namespace MissionViewer
                 foreach (Side s in new Side[] { Side.Blue, Side.Red, Side.Neutral })
                 { List<ListItem> p = new List<ListItem>(); foreach (Field f in mission.Airfields) if (f.Side == s && Match(f.Info.Name, "airfield")) p.Add(Item(f, f.Info.Name, f.Info.Radio, f.Info.Tacan.Length > 0 ? "TACAN" : "", Theme.Of(s))); AddPart(l, s.ToString().ToUpperInvariant() + "  ·  AIRFIELDS", Theme.Of(s), p); }
             }
-            tabs.SetText(0, "Units " + mission.Groups.Count); tabs.SetText(1, "Triggers " + (mission.Triggers.Count + mission.Goals.Count)); tabs.SetText(2, "Zones " + mission.Zones.Count); tabs.SetText(4, "Kneeboards" + (pages.Count > 0 ? " " + pages.Count : ""));
+            tabs.SetText(0, "Units " + mission.Groups.Count); tabs.SetText(1, "Triggers " + (mission.Triggers.Count + mission.Goals.Count)); tabs.SetText(2, "Zones " + mission.Zones.Count); tabs.SetText(4, "Kneeboards" + (allPages.Count > 0 ? " " + allPages.Count : ""));
             list.SetItems(l); list.Select(InList(selected), true);
         }
         // Names, texts and flags inside a trigger, so that the search finds "flag 20" users or a script function.
@@ -372,9 +373,15 @@ namespace MissionViewer
 
         // ---- kneeboards: while their tab is open, the page takes the place of the map
 
+        // 0 = pages in the mission file, 1 = the player's own pages for the aircraft
+        void ChoosePages(int kind)
+        {
+            pageKind.Active = kind; int own = 0; pages = new List<KneeboardPage>(); foreach (KneeboardPage k in allPages) { if (k.Own) own++; if (k.Own == (kind == 1)) pages.Add(k); }
+            pageKind.SetText(0, "Mission " + (allPages.Count - own)); pageKind.SetText(1, "Aircraft " + own);
+        }
         void ShowPages()
         {
-            bool on = mission != null && tabs.Active == 4; if (on && !(selected is KneeboardPage)) Pick(pages.Count > 0 ? pages[0] : null, false, false); else if (!on && selected is KneeboardPage) Pick(null, false, false);
+            bool on = mission != null && tabs.Active == 4; pageKind.Visible = on; Arrange(); if (on && !pages.Contains(selected as KneeboardPage)) Pick(pages.Count > 0 ? pages[0] : null, false, false); else if (!on && selected is KneeboardPage) Pick(null, false, false);
             if (on && pages.Count == 0) page.Clear("No kneeboard pages"); else if (!on) page.Clear("");
             page.Visible = on; map.Visible = !on; foreach (RoundButton b in new RoundButton[] { prevBtn, nextBtn, pageFit, pageSave }) b.Visible = pages.Count > 0;
         }

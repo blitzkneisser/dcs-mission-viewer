@@ -42,7 +42,7 @@ Open a mission with **Open...** (Ctrl+O), by dropping it on the window, or from 
 | **Triggers** | Triggers in the order of the mission, with type, event and number of conditions and actions; mission goals below. |
 | **Zones** | Trigger zones, and in how many triggers each one is used. |
 | **Mission** | Briefing and weather, all files in the mission (scripts, pictures, sounds), airfields with their side. |
-| **Kneeboards** | Kneeboard pages, shown in place of the map: those of the mission (for all aircraft or for one type) and your own from `Saved Games\DCS\Kneeboard` for the aircraft in the mission. Wheel zooms, drag moves, arrow keys turn the page. |
+| **Kneeboards** | Kneeboard pages, shown in place of the map: **Mission** lists those in the mission file (for all aircraft or for one type), **Aircraft** your own from `Saved Games\DCS\Kneeboard` for the aircraft in the mission. Wheel zooms, drag moves, arrow keys turn the page. |
 | **Search** (Ctrl+F) | Filters the list. For triggers it also searches texts, file names and flags, e.g. `flag=20`. |
 | **Map** | Drag to move, wheel to zoom, click to select. Another click at the same place selects the next object there. |
 | **Layers** | Background map, light or dark map, and switches for sides, kinds of units, names, routes, zones, drawings, ranges and grid. |

@@ -192,6 +192,7 @@ namespace MissionViewer
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
         }
         public int Active { get { return active; } set { active = value; Invalidate(); } }
+        public void SetText(int i, string t) { names[i] = t; Invalidate(); }
         Rectangle Rect(int i) { return Rectangle.FromLTRB(2 + (Width - 4) * i / names.Length, 2, 2 + (Width - 4) * (i + 1) / names.Length, Height - 2); }
         int At(Point p) { for (int i = 0; i < names.Length; i++) if (Rect(i).Contains(p)) return i; return -1; }
         protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); int h = At(e.Location); if (h != hover) { hover = h; Invalidate(); } }

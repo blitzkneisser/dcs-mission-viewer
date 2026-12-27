@@ -57,7 +57,10 @@ static class UiTest
         Get<Control>("layerPanel").Visible = true; ScreenShot("7_screen"); Get<Control>("layerPanel").Visible = false;
         foreach (string l in new string[] { "AirRange", "Detection", "Routes", "Grid", "Red" }) Layer(l, false); Layer("Red", true);
         Check("layers are saved", File.ReadAllText(Path.Combine(dir, "settings.ini")).Contains("LayerRed=true"));
-        tabs.Active = 4; List<KneeboardPage> pages = Get<List<KneeboardPage>>("pages"); Shot("k_1"); Check("kneeboard tab: " + pages.Count + " pages", Get<PageView>("page").Visible && !Map.Visible && Get<PageView>("page").HasPage == (pages.Count > 0));
+        tabs.Active = 4; Segments kind = Get<Segments>("pageKind"); int all = Get<List<KneeboardPage>>("allPages").Count, seen = 0;
+        for (int i = 1; i >= 0; i--) { if (kind.Active != i) Mouse(kind, "OnMouseDown", kind.Width * (2 * i + 1) / 4, 12, 0); List<KneeboardPage> q = Get<List<KneeboardPage>>("pages"); seen += q.Count; Shot("k_kind" + i); Check("kneeboards " + (i == 0 ? "mission " : "aircraft ") + q.Count, q.TrueForAll(delegate(KneeboardPage x) { return x.Own == (i == 1); }) && (q.Count == 0 ? !Get<PageView>("page").HasPage : Get<object>("selected") == q[0])); }
+        Check("both kinds together are all pages", seen == all);
+        List<KneeboardPage> pages = Get<List<KneeboardPage>>("pages"); Shot("k_1"); Check("kneeboard tab: " + pages.Count + " pages", Get<PageView>("page").Visible && !Map.Visible && Get<PageView>("page").HasPage == (pages.Count > 0));
         if (pages.Count > 1) { Call("Turn", 1); Check("next page", Get<object>("selected") == pages[1]); PageView pv = Get<PageView>("page"); Mouse(pv, "OnMouseWheel", pv.Width / 2, 150, 360); Shot("k_2"); Call("Turn", pages.Count); ScreenShot("k_3"); }
         tabs.Active = 0; Check("map is back", Map.Visible && !Get<PageView>("page").Visible && !(Get<object>("selected") is KneeboardPage));
         Call("Pick", pick, true, true); string[] maps = { "dcs", "osm", "topo", "sat" };
